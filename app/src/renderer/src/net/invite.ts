@@ -1,12 +1,12 @@
 /**
- * Invito alla stanza. Tutto sta nel frammento (#) del link, che non viene mai
- * inviato a relay o server web.
+ * Room invite. Everything lives in the link fragment (#), which is never sent
+ * to relays or web servers.
  *
- * - r: ID stanza (128 bit casuali), usato per trovarsi sui relay
- * - k: segreto (256 bit), cifra il signaling: senza link nessuno può nemmeno vedere la stanza
- * - h: userId dell'host (derivato dalla sua chiave pubblica): gli spettatori accettano
- *      video e comandi solo da lui, anche se il link venisse inoltrato
- * - s: relay di signaling self-hosted (assente = relay pubblici)
+ * - r: room ID (128 random bits), used to meet on the relays
+ * - k: secret (256 bits), encrypts signaling: without the link nobody can even see the room
+ * - h: host userId (derived from its public key): viewers accept video and
+ *      commands only from this peer, even if the link is forwarded
+ * - s: self-hosted signaling relay (absent = public relays)
  */
 export interface Invite {
   v: 1
@@ -50,7 +50,7 @@ export function webLink(inv: Invite, base = WEB_VIEWER_BASE): string {
   return `${base.replace(/\/$/, '')}/#${encodeInvite(inv)}`
 }
 
-/** Accetta un link peerview://, un link web o il solo token. */
+/** Accepts a peerview:// link, a web link or the bare token. */
 export function parseInvite(input: string): Invite | null {
   const raw = input.trim()
   const token = raw.includes('#') ? raw.slice(raw.indexOf('#') + 1) : raw

@@ -5,12 +5,12 @@
 {$DOMAIN} {
 	encode zstd gzip
 
-	# Relay di signaling (WebSocket)
+	# Signaling relay (WebSocket)
 	handle_path /relay* {
 		reverse_proxy relay:8080
 	}
 
-	# Pagina per guardare dal browser
+	# Browser viewer page
 	handle {
 		root * /srv
 		file_server

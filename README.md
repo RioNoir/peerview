@@ -1,10 +1,10 @@
 # Peerview
 
-Streaming peer-to-peer di schermo, finestre e webcam via WebRTC, senza server propri e senza aprire porte sul router. App desktop per macOS, Windows e Linux.
+Peer-to-peer streaming of your screen, a single window or a webcam over WebRTC, with no server of your own and no ports to open on your router. Desktop app for macOS, Windows and Linux; viewers can watch from the app or from a browser.
 
-Architettura e scelte: [docs/ARCHITETTURA.md](docs/ARCHITETTURA.md).
+Architecture and design decisions: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-## Sviluppo
+## Development
 
 ```bash
 cd app
@@ -12,12 +12,17 @@ npm install
 npm run dev
 ```
 
-- `npm run build`: controllo dei tipi e build in `app/out/`
-- `npm run dev:web` / `npm run build:web`: pagina per gli spettatori da browser (`viewer-web/dist`)
-- `npm run dist:mac` / `dist:win` / `dist:linux`: pacchetti installabili in `app/release/`
+- `npm run build`: type check and build into `app/out/`
+- `npm run dev:web` / `npm run build:web`: browser viewer page (`viewer-web/dist`)
+- `npm run icons`: regenerate every icon from `brand/icon.svg`
+- `npm run dist:mac` / `dist:win` / `dist:linux`: installable packages in `app/release/`
 
-Su macOS al primo avvio va concesso il permesso di registrazione dello schermo (Impostazioni di Sistema › Privacy e sicurezza). L'audio di sistema richiede macOS 14.2 o successivo.
+On macOS, screen recording permission must be granted on first launch (System Settings › Privacy & Security). In development the app shows up as "Electron" (or as the terminal it was launched from). System audio requires macOS 14.2 or later.
 
-## Pagina per il browser
+## Browser viewer page
 
-La pagina in `viewer-web/` viene pubblicata su GitHub Pages dal workflow `.github/workflows/viewer-web.yml` a ogni push su `main`. Va attivato una volta: Settings › Pages › Source: GitHub Actions.
+The page in `viewer-web/` is deployed to GitHub Pages by `.github/workflows/viewer-web.yml` on every push to `main`. Enable it once under Settings › Pages › Source: GitHub Actions.
+
+## Self-hosting
+
+See [selfhosted/README.md](selfhosted/README.md) for the Docker package (signaling relay, TURN server and viewer page).

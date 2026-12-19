@@ -1,4 +1,4 @@
-/** Messaggi applicativi scambiati sul canale dati cifrato di WebRTC. */
+/** Application messages exchanged over the encrypted WebRTC data channel. */
 
 export interface HelloMsg {
   [key: string]: string | boolean | number
@@ -13,17 +13,17 @@ export interface JoinRequest {
   [key: string]: string | number | null
   name: string
   proof: string | null
-  /** quanti altri spettatori può rilanciare questo spettatore (0 = nessuno) */
+  /** how many other viewers this viewer can relay to (0 = none) */
   relaySlots: number
 }
 
-/** host → spettatore: da chi ricevere il flusso (null = direttamente dall'host) */
+/** host → viewer: where to receive the stream from (null = directly from the host) */
 export interface RouteMsg {
   [key: string]: string | null
   parent: string | null
 }
 
-/** host → spettatore: inizia o smetti di rilanciare il flusso a un altro spettatore */
+/** host → viewer: start or stop relaying the stream to another viewer */
 export interface RelayMsg {
   [key: string]: string | boolean
   child: string

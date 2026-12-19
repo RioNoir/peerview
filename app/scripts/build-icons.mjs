@@ -1,7 +1,7 @@
 /**
- * Genera tutte le icone dell'app da brand/icon.svg:
+ * Generates every app icon from brand/icon.svg:
  * build/icon.png (1024), build/icon.icns (macOS), build/icon.ico (Windows),
- * build/icons/<n>x<n>.png (Linux) e la favicon della pagina web.
+ * build/icons/<n>x<n>.png (Linux) and the web page favicon.
  */
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, copyFileSync } from 'node:fs'
@@ -32,14 +32,14 @@ if (process.platform === 'darwin') {
   execFileSync('iconutil', ['-c', 'icns', dir, '-o', join(build, 'icon.icns')])
   rmSync(dir, { recursive: true, force: true })
 } else {
-  console.warn('icon.icns si genera solo su macOS: electron-builder userà icon.png')
+  console.warn('icon.icns can only be generated on macOS: electron-builder will use icon.png')
 }
 
-// Pagina web e finestra dell'app in sviluppo
+// Web page and app window in development
 const web = join(root, 'viewer-web/public')
 mkdirSync(web, { recursive: true })
 copyFileSync(join(root, 'brand/icon.svg'), join(web, 'favicon.svg'))
 writeFileSync(join(web, 'apple-touch-icon.png'), render(180))
 mkdirSync(join(root, 'app/resources'), { recursive: true })
 writeFileSync(join(root, 'app/resources/icon.png'), render(512))
-console.log('Icone generate')
+console.log('Icons generated')

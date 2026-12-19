@@ -1,10 +1,10 @@
 /**
- * Relay di signaling per Peerview self-hosted.
+ * Signaling relay for self-hosted Peerview.
  *
- * Implementa solo la parte del protocollo Nostr (NIP-01) usata da Trystero:
- * REQ / EVENT / CLOSE con filtri per `kinds` e tag `#x`, solo eventi effimeri
- * (kind 20000-29999). Non salva nulla: inoltra in tempo reale ai sottoscrittori.
- * Il contenuto dei messaggi è cifrato dai client con la chiave del link.
+ * Implements only the part of the Nostr protocol (NIP-01) used by Trystero:
+ * REQ / EVENT / CLOSE with `kinds` and `#x` tag filters, ephemeral events only
+ * (kinds 20000-29999). Stores nothing: forwards to subscribers in real time.
+ * Message contents are encrypted by the clients with the invite link key.
  */
 import { createServer } from 'node:http'
 import { WebSocketServer } from 'ws'
@@ -27,29 +27,29 @@ const isEphemeral = (k) => Number.isInteger(k) && k >= 20000 && k < 30000
 function handleReq(ws, subs, subId, filter) {
   if (typeof subId !== 'string' || subId.length > 128) return
   if (!subs.has(subId) && subs.size >= MAX_SUBS) {
-    send(ws, ['CLOSED', subId, 'rate-limited: troppe sottoscrizioni'])
+    send(ws, ['CLOSED', subId, 'rate-limited: too many subscriptions'])
     return
   }
   const kinds = new Set((Array.isArray(filter?.kinds) ? filter.kinds : []).filter(isEphemeral))
   const topics = new Set((Array.isArray(filter?.['#x']) ? filter['#x'] : []).filter((t) => typeof t === 'string').slice(0, MAX_TOPICS))
   if (kinds.size === 0 || topics.size === 0) {
-    send(ws, ['CLOSED', subId, 'restricted: sono accettati solo eventi effimeri con tag x'])
+    send(ws, ['CLOSED', subId, 'restricted: only ephemeral events with an x tag are accepted'])
     return
   }
   subs.set(subId, { kinds, topics })
-  // nessuno storico: fine immediata dei risultati memorizzati
+  // no history: end of stored events right away
   send(ws, ['EOSE', subId])
 }
 
 function handleEvent(ws, event) {
   const id = typeof event?.id === 'string' ? event.id : ''
   if (!isEphemeral(event?.kind) || !Array.isArray(event?.tags) || typeof event?.content !== 'string') {
-    send(ws, ['OK', id, false, 'restricted: evento non supportato'])
+    send(ws, ['OK', id, false, 'restricted: unsupported event'])
     return
   }
   const topic = event.tags.find((t) => Array.isArray(t) && t[0] === 'x')?.[1]
   if (typeof topic !== 'string') {
-    send(ws, ['OK', id, false, 'restricted: manca il tag x'])
+    send(ws, ['OK', id, false, 'restricted: missing x tag'])
     return
   }
   send(ws, ['OK', id, true, ''])
@@ -61,9 +61,9 @@ function handleEvent(ws, event) {
 }
 
 const http = createServer((req, res) => {
-  // risposta semplice per i controlli di salute e per chi apre l'indirizzo nel browser
+  // plain response for health checks and for anyone opening the address in a browser
   res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' })
-  res.end('Peerview relay attivo\n')
+  res.end('Peerview relay is running\n')
 })
 
 const wss = new WebSocketServer({ server: http, maxPayload: MAX_MESSAGE })
@@ -88,7 +88,7 @@ wss.on('connection', (ws) => {
       count = 0
     }
     if (++count > RATE_PER_SEC) {
-      send(ws, ['NOTICE', 'rate-limited: troppi messaggi'])
+      send(ws, ['NOTICE', 'rate-limited: too many messages'])
       return
     }
     let msg
@@ -110,4 +110,4 @@ wss.on('connection', (ws) => {
   })
 })
 
-http.listen(PORT, () => console.log(`Peerview relay in ascolto sulla porta ${PORT}`))
+http.listen(PORT, () => console.log(`Peerview relay listening on port ${PORT}`))

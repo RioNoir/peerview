@@ -6,7 +6,7 @@ export type NetworkMode = 'cloud' | 'selfhosted'
 
 export interface NetworkConfig {
   mode: NetworkMode
-  /** relay di signaling del pacchetto self-hosted, es. wss://peerview.miodominio.it/relay */
+  /** signaling relay of the self-hosted package, e.g. wss://peerview.example.com/relay */
   relayUrl: string
   turnUrl: string
   turnUsername: string
@@ -37,7 +37,7 @@ export function relayUrls(c: NetworkConfig): string[] | undefined {
   return c.mode === 'selfhosted' && c.relayUrl ? [c.relayUrl] : undefined
 }
 
-/** Pagina web per gli spettatori: quella del pacchetto self-hosted (stesso dominio del relay) o GitHub Pages. */
+/** Viewer web page: the self-hosted package's one (same domain as the relay) or GitHub Pages. */
 export function webBase(c: NetworkConfig, fallback: string): string {
   if (c.mode !== 'selfhosted' || !c.relayUrl) return fallback
   try {

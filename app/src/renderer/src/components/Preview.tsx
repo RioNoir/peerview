@@ -34,7 +34,7 @@ export function Preview({ stream, loading, error }: Props): React.JSX.Element {
         Anteprima sorgente {info && <span className="tag">{info}</span>}
       </div>
       <div className="preview-wrap">
-        {/* muted: l'anteprima non riproduce l'audio, evita il ritorno */}
+        {/* muted: the preview never plays audio, to avoid feedback */}
         <video ref={ref} autoPlay muted playsInline />
         {!stream && (
           <div className="preview-empty">

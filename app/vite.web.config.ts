@@ -2,7 +2,7 @@ import { resolve } from 'node:path'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-/** Build della pagina web per gli spettatori da browser (cartella viewer-web/). */
+/** Build of the browser viewer page (viewer-web/ folder). */
 export default defineConfig({
   root: resolve(__dirname, '../viewer-web'),
   base: './',

@@ -11,7 +11,7 @@ export interface DesktopSource {
 export interface SystemInfo {
   platform: NodeJS.Platform | string
   osVersion: string
-  /** true se l'audio di sistema (loopback) è disponibile su questo OS */
+  /** true if system audio (loopback) is available on this OS */
   systemAudio: boolean
 }
 
@@ -29,7 +29,7 @@ export interface PeerviewApi {
   systemInfo(): Promise<SystemInfo>
   permissions(): Promise<PermissionsStatus>
   openPrivacySettings(pane: 'screen' | 'camera' | 'microphone'): Promise<void>
-  /** Link peerview:// con cui è stata aperta l'app, se presente (consumato alla lettura). */
+  /** peerview:// link the app was opened with, if any (consumed on read). */
   takePendingLink(): Promise<string | null>
   onDeepLink(fn: (url: string) => void): () => void
 }

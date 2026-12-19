@@ -39,7 +39,7 @@ function loadRoomSettings(): HostRoomSettings {
   const base: HostRoomSettings = { roomName: 'La mia diretta', maxViewers: 0, password: '', requireApproval: true, maxDirect: 4 }
   try {
     const raw = localStorage.getItem(ROOM_SETTINGS_KEY)
-    // la password non viene mai salvata su disco
+    // the password is never written to disk
     return raw ? { ...base, ...JSON.parse(raw), password: '' } : base
   } catch {
     return base
@@ -85,7 +85,7 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
   const videoRef = useRef(video)
   videoRef.current = video
 
-  // Mixer audio: vive quanto la finestra
+  // Audio mixer: lives as long as the window
   useEffect(() => {
     const mixer = new AudioMixer()
     mixerRef.current = mixer
@@ -118,7 +118,7 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
       setSourcesError('Impossibile leggere le sorgenti: controlla il permesso di registrazione dello schermo.')
     }
     setSources(list)
-    // Sullo schermo seleziona il primo display se non c'è una scelta
+    // For screens, pick the first display when nothing is selected
     setSelected((sel) => (sel[kind] || kind !== 'screen' || !list[0] ? sel : { ...sel, screen: list[0].id }))
   }, [kind])
 
@@ -127,7 +127,7 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
     void refreshSources()
   }, [refreshSources])
 
-  // Avvio/riavvio della cattura quando cambia la sorgente
+  // Start/restart capture when the source changes
   const selectedId = selected[kind]
   const systemAudio = sys?.systemAudio ?? false
   useEffect(() => {
@@ -166,7 +166,7 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
     }
   }, [sys, kind, selectedId, sourceAudio, systemAudio, video.showCursor, refreshDevices])
 
-  // Audio della sorgente nel mixer
+  // Source audio into the mixer
   useEffect(() => {
     const mixer = mixerRef.current
     if (!mixer) return
@@ -174,17 +174,17 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
     mixer.setInput('source', tracks.length ? new MediaStream(tracks) : null)
     mixer.setGainDb('source', gains['source'] ?? 0)
     mixer.setMuted('source', mutes['source'] ?? false)
-    // gains/mutes applicati dai loro handler; qui solo al cambio di stream
+    // gains/mutes are applied by their handlers; here only on stream change
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stream])
 
-  // Impostazioni video applicate dal vivo
+  // Video settings applied live
   useEffect(() => {
     saveVideoSettings(video)
     if (stream) void applyVideoSettings(stream, video).catch(() => undefined)
   }, [video, stream])
 
-  // Misura dei livelli audio
+  // Audio level metering
   useEffect(() => {
     const t = setInterval(() => {
       const mixer = mixerRef.current
@@ -243,7 +243,7 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
     [hostUserId, roomKeys, network]
   )
 
-  // Flusso in uscita: video della sorgente + uscita del mixer, una traccia audio sola
+  // Outgoing stream: source video + mixer output, a single audio track
   const outgoing = useMemo(() => {
     const v = stream?.getVideoTracks()[0]
     const mixer = mixerRef.current
@@ -297,7 +297,7 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
     await session?.stop()
   }
 
-  // Chiusura della finestra: avvisa gli spettatori
+  // Window closing: notify viewers
   useEffect(() => () => void hostRef.current?.stop(), [])
 
   const channels: ChannelView[] = useMemo(() => {

@@ -1,7 +1,7 @@
 export interface ChannelView {
   id: string
   label: string
-  /** dispositivi selezionabili; assente per l'audio della sorgente */
+  /** selectable devices; absent for the source audio */
   devices?: MediaDeviceInfo[]
   deviceId?: string
   removable?: boolean

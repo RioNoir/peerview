@@ -33,7 +33,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 
 .app { height: 100%; display: flex; flex-direction: column; }
 
-/* Barra titolo */
+/* Title bar */
 .titlebar {
   height: 44px; flex-shrink: 0; display: flex; align-items: center; gap: 12px;
   padding: 0 16px; border-bottom: 1px solid var(--line); background: var(--bar);
@@ -55,7 +55,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 
 .workspace { flex: 1; display: flex; min-height: 0; }
 
-/* Pannelli */
+/* Panels */
 .panel { padding: 16px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
 .panel.left { width: 260px; flex-shrink: 0; border-right: 1px solid var(--line); }
 .panel.right { width: 290px; flex-shrink: 0; border-left: 1px solid var(--line); }
@@ -87,7 +87,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 }
 .input.small { width: 64px; text-align: center; }
 
-/* Anteprima */
+/* Preview */
 .preview-wrap {
   position: relative; width: 100%; aspect-ratio: 16 / 9; background: #0a0c0f;
   border: 1px solid var(--line-2); border-radius: 8px; overflow: hidden;
@@ -113,7 +113,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .note { font-size: 12px; color: var(--muted); }
 .note.warn { color: var(--warn); }
 
-/* Stanza */
+/* Room */
 .link-box { padding: 10px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); font-family: var(--mono); font-size: 11px; color: var(--text-2); word-break: break-all; user-select: text; }
 .row { display: flex; gap: 8px; }
 .btn { padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--panel); color: var(--text); }
@@ -125,7 +125,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .banner .spacer { flex: 1; }
 .error { color: #ff8a8c; }
 
-/* Finestre modali */
+/* Modal dialogs */
 .modal-backdrop { position: fixed; inset: 0; background: rgba(5, 6, 8, 0.72); display: flex; align-items: center; justify-content: center; z-index: 10; }
 .modal { width: min(640px, calc(100% - 48px)); background: var(--bar); border: 1px solid var(--line-2); border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 16px; user-select: text; }
 .modal h2 { margin: 0; font-size: 20px; }
@@ -136,7 +136,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .form-grid > :first-child, .form-grid > .note { grid-column: 1 / -1; }
 
-/* Spettatori nel pannello stanza */
+/* Viewers in the room panel */
 .viewer-list { display: flex; flex-direction: column; gap: 6px; }
 .viewer-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 6px; background: var(--panel); }
 .viewer-row .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -147,7 +147,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .mini.ok { border-color: #1f5a40; color: var(--ok); }
 .mini.no { border-color: #5a2124; color: #ff8a8c; }
 
-/* Schermata spettatore */
+/* Viewer screen */
 .viewer { height: 100%; display: flex; flex-direction: column; background: #000; }
 .viewer-bar { height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 16px; background: var(--bar); border-bottom: 1px solid var(--line); -webkit-app-region: drag; }
 .viewer-bar.mac { padding-left: 84px; }

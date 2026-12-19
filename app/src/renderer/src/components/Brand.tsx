@@ -1,4 +1,4 @@
-/** Logo Peerview: il play formato da tre nodi collegati. */
+/** Peerview logo: a play symbol made of three connected nodes. */
 export function BrandMark({ size = 22, color = 'var(--accent)' }: { size?: number; color?: string }): React.JSX.Element {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" fill="none" aria-hidden="true">

@@ -1,4 +1,4 @@
-# Pagina per gli spettatori da browser + reverse proxy HTTPS (Caddy)
+# Browser viewer page + HTTPS reverse proxy (Caddy)
 FROM node:22-alpine AS build
 WORKDIR /src/app
 COPY app/package.json app/package-lock.json ./

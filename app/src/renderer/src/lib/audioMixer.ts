@@ -1,6 +1,6 @@
 /**
- * Mixer Web Audio: più ingressi, ognuno con guadagno e misura del livello,
- * miscelati in un'unica traccia audio da inviare agli spettatori.
+ * Web Audio mixer: several inputs, each with gain and level metering,
+ * mixed into a single audio track sent to viewers.
  */
 interface Channel {
   stream: MediaStream
@@ -69,7 +69,7 @@ export class AudioMixer {
     this.applyGain(ch)
   }
 
-  /** Livello di picco in dBFS (da -60 a 0). */
+  /** Peak level in dBFS (-60 to 0). */
   level(id: string): number {
     const ch = this.channels.get(id)
     if (!ch) return -60

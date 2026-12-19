@@ -36,8 +36,8 @@ export function describeEnd(reason: DenyReason | 'not-found' | 'host-left'): str
 }
 
 /**
- * Lato spettatore: entra nella stanza, si presenta all'host (verificato tramite
- * il suo userId nel link) e riceve il flusso.
+ * Viewer side: joins the room, introduces itself to the host (verified through
+ * its userId in the link) and receives the stream.
  */
 export class ViewerSession {
   private room: Room | null = null
@@ -49,11 +49,11 @@ export class ViewerSession {
   private password: string | null = null
   private joining = false
   private stopped = false
-  /** peer da cui accettare il flusso: l'host o lo spettatore indicato dall'host */
+  /** peer to accept the stream from: the host or the viewer the host assigned */
   private source: string | null = null
   private streams = new Map<string, MediaStream>()
   private current: MediaStream | null = null
-  /** spettatori a cui rilanciamo il flusso */
+  /** viewers we relay the stream to */
   private children = new Set<string>()
 
   onState: (s: ViewerState) => void = () => undefined
@@ -65,7 +65,7 @@ export class ViewerSession {
   ) {}
 
   async start(): Promise<void> {
-    // Identità nuova a ogni ingresso: uscire e rientrare crea un peer pulito
+    // Fresh identity on every join: leaving and re-joining creates a clean peer
     const identity = await createUserIdentity()
     if (this.stopped) return
     const room = joinRoom(
@@ -83,7 +83,7 @@ export class ViewerSession {
     const status: MessageAction<StatusMsg> = room.makeAction<StatusMsg>(ACTIONS.status)
     this.join = room.makeAction<JoinRequest, JoinResponse>(ACTIONS.join, { kind: 'request' })
 
-    // Solo i messaggi firmati dall'host del link contano
+    // Only messages from the link's host count
     hello.onMessage((msg, ctx) => {
       if (ctx.userId !== this.invite.h) return
       this.hostPeerId = ctx.peerId
@@ -99,14 +99,14 @@ export class ViewerSession {
     const route: MessageAction<RouteMsg> = room.makeAction<RouteMsg>(ACTIONS.route)
     const relay: MessageAction<RelayMsg> = room.makeAction<RelayMsg>(ACTIONS.relay)
 
-    // L'host decide da chi ricevere: direttamente da lui o da un altro spettatore
+    // The host decides where we receive from: itself or another viewer
     route.onMessage((msg, ctx) => {
       if (ctx.userId !== this.invite.h) return
       this.source = msg.parent ?? ctx.peerId
       const ready = this.streams.get(this.source)
       if (ready) this.setCurrent(ready)
     })
-    // L'host ci chiede di rilanciare il flusso a un altro spettatore
+    // The host asks us to relay the stream to another viewer
     relay.onMessage((msg, ctx) => {
       if (ctx.userId !== this.invite.h || typeof msg.child !== 'string') return
       if (msg.add) {
@@ -119,7 +119,7 @@ export class ViewerSession {
 
     room.onPeerStream((stream, ctx) => {
       this.streams.set(ctx.peerId, stream)
-      // prima dell'istruzione di instradamento si accetta solo l'host
+      // before a routing message, only the host is accepted
       const expected = this.source ?? this.hostPeerId
       if (ctx.peerId === expected && (this.source !== null || ctx.userId === this.invite.h)) this.setCurrent(stream)
     })
@@ -127,7 +127,7 @@ export class ViewerSession {
       this.streams.delete(peerId)
       this.children.delete(peerId)
       if (peerId === this.hostPeerId) this.end('host-left')
-      // se cade chi ci rilanciava il flusso, l'host ci ricollega a qualcun altro
+      // if our relaying parent drops, the host re-routes us
     })
 
     this.timeout = setTimeout(() => {
@@ -148,7 +148,7 @@ export class ViewerSession {
     this.room = null
   }
 
-  /** Nuovo flusso in arrivo: lo mostra e lo passa a chi riceve da noi. */
+  /** New incoming stream: show it and pass it on to our children. */
   private setCurrent(stream: MediaStream): void {
     if (stream === this.current) return
     const prev = this.current

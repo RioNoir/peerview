@@ -1,6 +1,6 @@
 /**
- * Password della stanza senza mai inviarla: lo spettatore dimostra di conoscerla
- * con un HMAC legato agli ID dei due peer (inutile se intercettato o riusato).
+ * Room password without ever sending it: the viewer proves it knows the password
+ * with an HMAC bound to both peer IDs (useless if intercepted or replayed).
  */
 const enc = new TextEncoder()
 

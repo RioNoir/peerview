@@ -4,7 +4,7 @@ function sizeConstraints(settings: VideoSettings): MediaTrackConstraints {
   const res = RESOLUTIONS.find((r) => r.id === settings.resolution)
   const c: MediaTrackConstraints = { frameRate: { ideal: settings.fps, max: settings.fps } }
   if (res?.width && res.height) {
-    // max mantiene le proporzioni della sorgente senza ingrandirla
+    // max keeps the source aspect ratio without upscaling
     c.width = { max: res.width }
     c.height = { max: res.height }
   }
@@ -13,7 +13,7 @@ function sizeConstraints(settings: VideoSettings): MediaTrackConstraints {
 
 export interface CaptureResult {
   stream: MediaStream
-  /** true se è stata ottenuta anche la traccia audio richiesta */
+  /** true if the requested audio track was obtained too */
   hasAudio: boolean
 }
 
@@ -36,7 +36,7 @@ export async function captureDesktop(
   try {
     stream = await attempt(withAudio)
   } catch (err) {
-    // Se l'audio di sistema non è disponibile, ripiega sul solo video
+    // If system audio is unavailable, fall back to video only
     if (!withAudio) throw err
     stream = await attempt(false)
   }
@@ -69,7 +69,7 @@ export async function captureMicrophone(deviceId: string): Promise<MediaStream> 
   })
 }
 
-/** Applica le nuove impostazioni a una cattura già attiva, quando possibile. */
+/** Applies new settings to an active capture, when possible. */
 export async function applyVideoSettings(stream: MediaStream, settings: VideoSettings): Promise<void> {
   const track = stream.getVideoTracks()[0]
   if (!track) return

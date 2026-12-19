@@ -20,7 +20,7 @@ export interface HostRoomSettings {
   maxViewers: number
   password: string
   requireApproval: boolean
-  /** spettatori serviti direttamente dall'host; oltre, il flusso viene rilanciato da altri spettatori (0 = tutti diretti) */
+  /** viewers served directly by the host; beyond this, other viewers relay the stream (0 = all direct) */
   maxDirect: number
 }
 
@@ -30,11 +30,11 @@ export interface ViewerInfo {
   name: string
   state: 'pending' | 'watching'
   rttMs: number | null
-  /** connessione diretta o tramite TURN */
+  /** direct connection or through TURN */
   relayed: boolean | null
-  /** kbps inviati a questo spettatore */
+  /** kbps sent to this viewer */
   kbps: number | null
-  /** da chi riceve il flusso: null = dall'host */
+  /** who this viewer receives the stream from: null = the host */
   parent: string | null
   relaySlots: number
 }
@@ -49,8 +49,8 @@ const CODEC_MIME: Record<VideoSettings['codec'], string> = {
 }
 
 /**
- * Lato host: apre la stanza, verifica chi entra e invia il flusso solo
- * agli spettatori accettati (una connessione diretta per spettatore).
+ * Host side: opens the room, checks who joins and sends the stream only to
+ * accepted viewers, directly or through the relay tree.
  */
 export class HostSession {
   private room: Room | null = null
@@ -153,12 +153,12 @@ export class HostSession {
     return this.deny(peerId, 'kicked')
   }
 
-  /** Nuova sorgente: sostituisce le tracce senza rinegoziare con ogni spettatore. */
+  /** New source: replaces tracks without renegotiating with every viewer. */
   async replaceStream(next: MediaStream): Promise<void> {
     const prev = this.stream
     this.stream = next
     if (!this.room) return
-    // solo chi riceve direttamente dall'host: gli altri ricevono le nuove tracce a cascata
+    // only direct viewers: the others get the new tracks down the relay tree
     const watching = this.list()
       .filter((v) => v.state === 'watching' && v.parent === null)
       .map((v) => v.peerId)
@@ -224,14 +224,14 @@ export class HostSession {
     this.viewers.set(peerId, viewer)
     this.emit()
     if (viewer.state === 'pending') return { status: 'pending', reason: null }
-    // il flusso parte subito dopo la risposta
+    // the stream starts right after the response
     setTimeout(() => void this.place(peerId), 0)
     return { status: 'accepted', reason: null }
   }
 
   /**
-   * Decide da chi riceverà il flusso un nuovo spettatore: dall'host finché ci sono
-   * posti diretti, altrimenti dallo spettatore meno profondo nell'albero con un posto libero.
+   * Decides where a new viewer gets the stream from: the host while direct slots
+   * are available, otherwise the shallowest viewer in the tree with a free slot.
    */
   private async place(peerId: string): Promise<void> {
     const v = this.viewers.get(peerId)
@@ -284,11 +284,11 @@ export class HostSession {
           !this.isDescendant(x.peerId, forPeer)
       )
       .sort((a, b) => this.depth(a.peerId) - this.depth(b.peerId))
-    // nessun posto libero tra gli spettatori: lo serve l'host
+    // no free slot among viewers: the host serves it
     return candidates[0]?.peerId ?? null
   }
 
-  /** Toglie uno spettatore dall'albero e ricolloca chi riceveva da lui. */
+  /** Removes a viewer from the tree and re-places its children. */
   private detach(peerId: string): void {
     const v = this.viewers.get(peerId)
     if (!v || v.state !== 'watching') return
@@ -306,12 +306,12 @@ export class HostSession {
     return pc?.getSenders().find((s) => s.track?.kind === 'video') ?? null
   }
 
-  /** Bitrate, fps, codec e priorità applicati alla connessione di uno spettatore. */
+  /** Applies bitrate, fps, codec and priority to a viewer's connection. */
   private async applyEncoding(peerId: string, attempt = 0): Promise<void> {
     const sender = this.videoSender(peerId)
     const params = sender?.getParameters()
     if (!sender || !params || params.encodings.length === 0) {
-      // la negoziazione non è ancora finita: riprova tra poco
+      // negotiation not finished yet: retry shortly
       if (attempt < 20) setTimeout(() => void this.applyEncoding(peerId, attempt + 1), 500)
       return
     }
@@ -325,7 +325,7 @@ export class HostSession {
     try {
       await sender.setParameters(params)
     } catch {
-      // codec non negoziato con questo spettatore: riprova senza cambiarlo
+      // codec not negotiated with this viewer: retry without changing it
       delete (enc as { codec?: unknown }).codec
       await sender.setParameters(params).catch(() => undefined)
     }

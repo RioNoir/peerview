@@ -2,7 +2,7 @@
   "name": "peerview",
   "productName": "Peerview",
   "version": "0.1.0",
-  "description": "Streaming peer-to-peer di schermo, finestre e webcam via WebRTC",
+  "description": "Peer-to-peer streaming of screens, windows and webcams over WebRTC",
   "main": "./out/main/index.js",
   "author": "RioNoir",
   "license": "MIT",

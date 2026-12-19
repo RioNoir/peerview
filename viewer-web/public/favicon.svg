@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
-  <!-- riquadro dell'icona con il margine della griglia macOS -->
+  <!-- icon tile with the macOS grid margin -->
   <rect x="100" y="100" width="824" height="824" rx="185" fill="#FFC53D"/>
   <g transform="translate(243 243) scale(8.4)">
     <path d="M17 12L53 32L17 52Z" fill="#14120C" opacity="0.1"/>

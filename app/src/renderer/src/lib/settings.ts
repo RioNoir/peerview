@@ -5,7 +5,7 @@ export type Codec = 'VP9' | 'H264' | 'AV1' | 'VP8'
 export interface VideoSettings {
   resolution: ResolutionId
   fps: number
-  /** kbps per spettatore */
+  /** kbps per viewer */
   bitrate: number
   codec: Codec
   priority: Priority

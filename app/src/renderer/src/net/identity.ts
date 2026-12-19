@@ -4,8 +4,8 @@ const KEY = 'peerview.identity'
 let cached: Promise<UserIdentity> | null = null
 
 /**
- * Identità crittografica persistente dell'host. Il suo userId (derivato dalla
- * chiave pubblica) finisce nel link: gli spettatori accettano solo lui come host.
+ * Persistent cryptographic identity of the host. Its userId (derived from the
+ * public key) goes into the invite link: viewers accept only this peer as host.
  */
 export function hostIdentity(): Promise<UserIdentity> {
   cached ??= (async () => {
@@ -14,7 +14,7 @@ export function hostIdentity(): Promise<UserIdentity> {
       try {
         return await importUserIdentity(saved)
       } catch {
-        // chiave corrotta: se ne genera una nuova
+        // corrupted key: generate a new one
       }
     }
     const id = await createUserIdentity()

@@ -3,9 +3,9 @@ import { join } from 'node:path'
 import { release } from 'node:os'
 import type { DesktopSource, PermissionsStatus, PermissionState, SystemInfo } from '@shared/types'
 
-/** Sorgente scelta nell'interfaccia, consumata dalla prossima getDisplayMedia. */
+/** Source picked in the UI, consumed by the next getDisplayMedia call. */
 let pendingCapture: { sourceId: string; withAudio: boolean } | null = null
-/** Link peerview:// ricevuto prima che la finestra fosse pronta. */
+/** peerview:// link received before the window was ready. */
 let pendingLink: string | null = null
 
 function findLink(argv: string[]): string | null {
@@ -25,7 +25,6 @@ function deliverLink(url: string): void {
 }
 
 function macosVersion(): number[] {
-  // Darwin 23.2 = macOS 14.2; la versione di sistema reale arriva da process.getSystemVersion()
   return process.getSystemVersion().split('.').map((n) => Number(n) || 0)
 }
 
@@ -60,7 +59,7 @@ function createWindow(): BrowserWindow {
 
   win.once('ready-to-show', () => win.show())
 
-  // I link esterni si aprono nel browser di sistema, mai dentro l'app
+  // External links open in the system browser, never inside the app
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://')) void shell.openExternal(url)
     return { action: 'deny' }
@@ -98,7 +97,7 @@ function registerCaptureHandler(): void {
     { useSystemPicker: false }
   )
 
-  // Consenti solo i permessi che servono davvero
+  // Allow only the permissions that are actually needed
   session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
     callback(['media', 'display-capture', 'clipboard-sanitized-write'].includes(permission))
   })
@@ -135,7 +134,7 @@ function registerIpc(): void {
   })
 
   ipcMain.handle('capture:prepare', (_e, sourceId: string, withAudio: boolean) => {
-    if (typeof sourceId !== 'string') throw new Error('sourceId non valido')
+    if (typeof sourceId !== 'string') throw new Error('invalid sourceId')
     pendingCapture = { sourceId, withAudio: Boolean(withAudio) }
   })
 
@@ -168,17 +167,17 @@ function registerIpc(): void {
   })
 }
 
-// Profilo separato (solo per sviluppo/test): permette due istanze sulla stessa macchina
+// Separate profile (development/testing only): allows two instances on the same machine
 const profile = process.env['PEERVIEW_PROFILE']
 if (profile && /^[a-z0-9-]{1,32}$/i.test(profile)) {
   app.setPath('userData', `${app.getPath('userData')}-${profile}`)
 }
 
-// Un'unica istanza: i link peerview:// aperti dopo vanno alla finestra esistente
+// Single instance: peerview:// links opened later go to the existing window
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
-  // In sviluppo serve passare il percorso dello script per registrare il protocollo
+  // In development the script path must be passed to register the protocol
   if (process.defaultApp && process.argv[1]) {
     app.setAsDefaultProtocolClient('peerview', process.execPath, [process.argv[1]])
   } else {
@@ -186,14 +185,14 @@ if (!app.requestSingleInstanceLock()) {
   }
   pendingLink = findLink(process.argv)
 
-  // macOS: link aperti dal sistema
+  // macOS: links opened by the system
   app.on('open-url', (event, url) => {
     event.preventDefault()
     deliverLink(url)
   })
 
   app.whenReady().then(() => {
-    // In sviluppo il Dock mostrerebbe l'icona di Electron
+    // In development the Dock would show the Electron icon
     if (process.platform === 'darwin' && !app.isPackaged) {
       app.dock?.setIcon(nativeImage.createFromPath(join(__dirname, '../../resources/icon.png')))
     }
@@ -205,7 +204,7 @@ if (!app.requestSingleInstanceLock()) {
     })
   })
 
-  // Windows e Linux: il link arriva come argomento della seconda istanza
+  // Windows and Linux: the link arrives as an argument of the second instance
   app.on('second-instance', (_e, argv) => {
     const link = findLink(argv)
     if (link) deliverLink(link)

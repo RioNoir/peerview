@@ -1,29 +1,29 @@
-# Brand Peerview
+# Peerview brand
 
-| File | Uso |
+| File | Use |
 | --- | --- |
-| `mark.svg` | Simbolo (play di nodi) su fondo scuro |
-| `icon.svg` | Icona dell'app, sorgente per tutte le icone degli eseguibili |
-| `wordmark.svg` | Simbolo + nome |
+| `mark.svg` | Symbol (play made of nodes) on dark backgrounds |
+| `icon.svg` | App icon, source for every executable icon |
+| `wordmark.svg` | Symbol + name |
 
-## Colori
+## Colors
 
-| Nome | Valore | Uso |
+| Name | Value | Use |
 | --- | --- | --- |
-| Giallo Peer | `#FFC53D` | Accento, pulsanti, logo su fondo scuro |
-| Ambra | `#B7791F` | Logo e accenti su fondo chiaro |
-| Notte | `#0E1013` | Sfondo dell'app |
-| Nebbia | `#E6E8EB` | Testo |
-| Segnale | `#3FB37F` | Connessione ok, livelli audio |
-| Diretta | `#FF5A5F` | Stato in diretta |
+| Peer Yellow | `#FFC53D` | Accent, buttons, logo on dark backgrounds |
+| Amber | `#B7791F` | Logo and accents on light backgrounds |
+| Night | `#0E1013` | App background |
+| Mist | `#E6E8EB` | Text |
+| Signal | `#3FB37F` | Connection OK, audio levels |
+| Live | `#FF5A5F` | Live status |
 
-## Caratteri
+## Fonts
 
-Space Grotesk per il nome e i titoli, Inter per l'interfaccia, JetBrains Mono per numeri e link.
+Space Grotesk for the name and headings, Inter for the interface, JetBrains Mono for numbers and links.
 
-## Rigenerare le icone
+## Regenerating icons
 
 ```bash
-node brand/build-icons.mjs
+cd app && npm run icons
 ```
-Crea `app/build/icon.png`, `icon.icns`, `icon.ico` e la favicon della pagina web.
+Creates `app/build/icon.png`, `icon.icns`, `icon.ico`, the Linux icon set and the web page favicon.

@@ -1,5 +1,5 @@
-# Peerview self-hosted: relay di signaling, server TURN e pagina web per gli spettatori.
-# Configurazione in .env (vedi .env.example).
+# Self-hosted Peerview: signaling relay, TURN server and browser viewer page.
+# Configuration in .env (see .env.example).
 
 services:
   web:
@@ -29,7 +29,7 @@ services:
   turn:
     image: coturn/coturn:4.7
     restart: unless-stopped
-    # rete dell'host: il TURN deve vedere l'IP pubblico e un intervallo di porte UDP
+    # host networking: TURN needs the public IP and a UDP port range
     network_mode: host
     command:
       - -n

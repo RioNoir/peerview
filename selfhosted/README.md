@@ -1,16 +1,16 @@
-# Peerview self-hosted
+# Self-hosted Peerview
 
-Pacchetto Docker per usare Peerview senza dipendere da servizi pubblici:
+Docker package to run Peerview without depending on public services:
 
-| Servizio | Cosa fa |
+| Service | What it does |
 | --- | --- |
-| `relay` | Relay di signaling: fa incontrare host e spettatori. Non salva nulla e vede solo messaggi cifrati. |
-| `turn` | Server TURN (coturn): fa passare le connessioni quando la rete non permette quella diretta. |
-| `web` | HTTPS automatico (Caddy) e pagina per guardare dal browser su `https://<dominio>/`. |
+| `relay` | Signaling relay: lets hosts and viewers find each other. Stores nothing and only sees encrypted messages. |
+| `turn` | TURN server (coturn): relays connections when the network does not allow a direct one. |
+| `web` | Automatic HTTPS (Caddy) and the browser viewer page at `https://<domain>/`. |
 
-Serve un server raggiungibile da Internet (es. una VPS) con un dominio. Chi trasmette e chi guarda non devono aprire porte sul router: le porte servono solo sul server.
+You need a server reachable from the Internet (e.g. a VPS) with a domain name. Streamers and viewers still don't need to open any ports on their routers: ports are only needed on the server.
 
-## Installazione
+## Installation
 
 ```bash
 git clone https://github.com/RioNoir/peerview.git
@@ -18,18 +18,18 @@ cd peerview/selfhosted
 ./install.sh
 ```
 
-Lo script chiede dominio, email e IP pubblico, genera una password TURN casuale, avvia i servizi e stampa i valori da inserire nell'app (Impostazioni › Selfhosted).
+The script asks for domain, email and public IP, generates a random TURN password, starts the services and prints the values to enter in the app (Settings › Selfhosted).
 
-In alternativa: copia `.env.example` in `.env`, compilalo e lancia `docker compose up -d --build`.
+Alternatively: copy `.env.example` to `.env`, fill it in and run `docker compose up -d --build`.
 
-## Porte sul server
+## Server ports
 
-- 80/tcp e 443/tcp+udp: HTTPS (pagina web e relay)
+- 80/tcp and 443/tcp+udp: HTTPS (viewer page and relay)
 - 3478/tcp+udp: TURN
-- 49160-49200/udp: traffico TURN (modificabile in `.env`)
+- 49160-49200/udp: TURN traffic (configurable in `.env`)
 
-## Note
+## Notes
 
-- Il link d'invito creato in modalità Selfhosted contiene l'indirizzo del relay e porta gli spettatori da browser alla pagina del tuo server.
-- Le credenziali TURN restano nell'app di chi trasmette: non finiscono nei link.
-- In arrivo: SFU facoltativo, per inviare un solo flusso al server e farlo replicare a tutti gli spettatori.
+- Invite links created in Selfhosted mode include the relay address and send browser viewers to your server's page.
+- TURN credentials stay in the streamer's app: they never end up in links.
+- Coming next: optional SFU, so the host sends a single stream to the server and it is replicated to every viewer.

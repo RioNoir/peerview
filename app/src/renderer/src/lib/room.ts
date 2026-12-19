@@ -1,6 +1,6 @@
 import { randomToken } from '../net/invite'
 
-/** Stanza persistente: lo stesso link resta valido tra un avvio e l'altro finché non se ne genera uno nuovo. */
+/** Persistent room: the same link stays valid across restarts until a new one is generated. */
 export interface RoomKeys {
   r: string
   k: string
@@ -16,7 +16,7 @@ export function loadRoomKeys(): RoomKeys {
       if (typeof v.r === 'string' && typeof v.k === 'string') return v
     }
   } catch {
-    // ignora e rigenera
+    // ignore and regenerate
   }
   return newRoomKeys()
 }
