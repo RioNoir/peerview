@@ -1,6 +1,10 @@
+import { Mic, Plus, Volume2, VolumeX, X } from 'lucide-react'
+import { SectionTitle, Select, Switch } from './ui'
+
 export interface ChannelView {
   id: string
   label: string
+  icon: 'system' | 'mic'
   /** selectable devices; absent for the source audio */
   devices?: MediaDeviceInfo[]
   deviceId?: string
@@ -31,7 +35,7 @@ function meterClass(db: number): string {
 export function Mixer(p: Props): React.JSX.Element {
   return (
     <>
-      <div className="section-title">Audio mixer</div>
+      <SectionTitle icon={Volume2}>Audio</SectionTitle>
       <div className="mixer">
         {p.channels.map((ch) => {
           const level = p.levels[ch.id] ?? -60
@@ -40,7 +44,10 @@ export function Mixer(p: Props): React.JSX.Element {
           return (
             <div className="channel" key={ch.id}>
               <div className="channel-head">
-                <span>{ch.label}</span>
+                <span className="channel-name">
+                  {ch.icon === 'mic' ? <Mic size={15} className="accent" aria-hidden="true" /> : <Volume2 size={15} className="accent" aria-hidden="true" />}
+                  {ch.label}
+                </span>
                 <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                   <span className="db">{gain > 0 ? `+${gain}` : gain} dB</span>
                   <button
@@ -50,16 +57,11 @@ export function Mixer(p: Props): React.JSX.Element {
                     onClick={() => p.onMute(ch.id, !muted)}
                     disabled={!ch.active}
                   >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                      <path d="M11 5L6 9H2v6h4l5 4z" />
-                      {muted ? <path d="M22 9l-6 6M16 9l6 6" /> : <path d="M15.5 8.5a5 5 0 0 1 0 7" />}
-                    </svg>
+                    {muted ? <VolumeX size={14} aria-hidden="true" /> : <Volume2 size={14} aria-hidden="true" />}
                   </button>
                   {ch.removable && (
                     <button className="icon-btn" aria-label={`Remove ${ch.label}`} onClick={() => p.onRemove(ch.id)}>
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                        <path d="M6 6l12 12M18 6L6 18" />
-                      </svg>
+                      <X size={14} aria-hidden="true" />
                     </button>
                   )}
                 </span>
@@ -78,32 +80,23 @@ export function Mixer(p: Props): React.JSX.Element {
                 disabled={!ch.active}
               />
               {ch.devices ? (
-                <select className="select" value={ch.deviceId ?? ''} onChange={(e) => p.onDevice(ch.id, e.target.value)} aria-label={`Device for ${ch.label}`}>
-                  <option value="">None</option>
-                  {ch.devices.map((d, i) => (
-                    <option key={d.deviceId} value={d.deviceId}>
-                      {d.label || `Input ${i + 1}`}
-                    </option>
-                  ))}
-                </select>
+                <Select
+                  ariaLabel={`Device for ${ch.label}`}
+                  value={ch.deviceId ?? ''}
+                  options={[{ value: '', label: 'None' }, ...ch.devices.map((d, i) => ({ value: d.deviceId, label: d.label || `Input ${i + 1}` }))]}
+                  onChange={(v) => p.onDevice(ch.id, v)}
+                />
               ) : null}
               {ch.toggle && (
-                <label className="field inline">
-                  {ch.toggle.label}
-                  <input
-                    type="checkbox"
-                    checked={ch.toggle.checked}
-                    disabled={ch.toggle.disabled}
-                    onChange={(e) => ch.toggle?.onChange(e.target.checked)}
-                  />
-                </label>
+                <Switch label={ch.toggle.label} checked={ch.toggle.checked} disabled={ch.toggle.disabled} onChange={ch.toggle.onChange} />
               )}
               {ch.hint && <span className="note">{ch.hint}</span>}
             </div>
           )
         })}
         <button className="channel add" onClick={p.onAdd}>
-          + Add audio input
+          <Plus size={16} aria-hidden="true" />
+          Add audio input
         </button>
       </div>
     </>

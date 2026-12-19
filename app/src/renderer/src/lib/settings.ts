@@ -39,6 +39,20 @@ export const DEFAULT_VIDEO: VideoSettings = {
   showCursor: true
 }
 
+export type PresetId = 'text' | 'balanced' | 'gaming'
+
+export const PRESETS: { id: PresetId; label: string; settings: Pick<VideoSettings, 'resolution' | 'fps' | 'bitrate' | 'priority'> }[] = [
+  { id: 'text', label: 'Text', settings: { resolution: '1080', fps: 15, bitrate: 2500, priority: 'detail' } },
+  { id: 'balanced', label: 'Balanced', settings: { resolution: '1080', fps: 30, bitrate: 4000, priority: 'motion' } },
+  { id: 'gaming', label: 'Gaming', settings: { resolution: '1080', fps: 60, bitrate: 8000, priority: 'motion' } }
+]
+
+/** The preset that matches the current settings, if any. */
+export function matchPreset(v: VideoSettings): PresetId | null {
+  const p = PRESETS.find((x) => Object.entries(x.settings).every(([k, val]) => v[k as keyof VideoSettings] === val))
+  return p?.id ?? null
+}
+
 export function formatBitrate(kbps: number): string {
   return kbps >= 1000 ? `${(kbps / 1000).toLocaleString('en-US')} Mbps` : `${kbps} kbps`
 }

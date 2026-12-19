@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { Radio } from 'lucide-react'
+import { SectionTitle } from './ui'
 
 interface Props {
   stream: MediaStream | null
@@ -30,9 +32,9 @@ export function Preview({ stream, loading, error }: Props): React.JSX.Element {
 
   return (
     <>
-      <div className="section-title">
-        Source preview {info && <span className="tag">{info}</span>}
-      </div>
+      <SectionTitle icon={Radio} extra={info && <span className="tag">{info}</span>}>
+        Preview
+      </SectionTitle>
       <div className="preview-wrap">
         {/* muted: the preview never plays audio, to avoid feedback */}
         <video ref={ref} autoPlay muted playsInline />
@@ -43,7 +45,7 @@ export function Preview({ stream, loading, error }: Props): React.JSX.Element {
             ) : loading ? (
               <span>Starting capture…</span>
             ) : (
-              <span>Choose a source on the left to see the preview.</span>
+              <span>Choose a source to see the preview.</span>
             )}
           </div>
         )}

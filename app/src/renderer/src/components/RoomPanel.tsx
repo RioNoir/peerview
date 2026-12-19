@@ -1,6 +1,8 @@
 import { useState } from 'react'
+import { Check, Copy, Link2, Lock, Radio, RefreshCw, Square, Users, X } from 'lucide-react'
 import { appLink, webLink, type Invite } from '../net/invite'
 import type { HostRoomSettings, ViewerInfo } from '../net/host'
+import { SectionTitle, Segmented, Switch } from './ui'
 
 interface Props {
   invite: Invite | null
@@ -20,6 +22,18 @@ interface Props {
   webBase: string
 }
 
+function NumberRow({ label, value, onChange, hint }: { label: string; value: number; onChange: (v: number) => void; hint: string }): React.JSX.Element {
+  return (
+    <label className="number-row" title={hint}>
+      <span>
+        {label}
+        <small>{hint}</small>
+      </span>
+      <input className="input small" type="number" min={0} value={value} onChange={(e) => onChange(Math.max(0, Number(e.target.value) || 0))} />
+    </label>
+  )
+}
+
 export function RoomPanel(p: Props): React.JSX.Element {
   const [linkType, setLinkType] = useState<'app' | 'web'>('app')
   const [copied, setCopied] = useState(false)
@@ -34,49 +48,41 @@ export function RoomPanel(p: Props): React.JSX.Element {
   const set = <K extends keyof HostRoomSettings>(k: K, v: HostRoomSettings[K]): void => p.onSettings({ ...p.settings, [k]: v })
 
   const watching = p.viewers.filter((v) => v.state === 'watching')
-  const names = new Map(p.viewers.map((v) => [v.peerId, v.name]))
   const pending = p.viewers.filter((v) => v.state === 'pending')
+  const names = new Map(p.viewers.map((v) => [v.peerId, v.name]))
 
   return (
     <aside className="panel right" aria-label="Room">
-      <div className="section-title">Room</div>
       <label className="field">
-        Name
+        Room name
         <input className="input" value={p.settings.roomName} maxLength={60} onChange={(e) => set('roomName', e.target.value)} />
       </label>
-      <label className="field">
-        Link for
-        <select className="select" value={linkType} onChange={(e) => setLinkType(e.target.value as 'app' | 'web')}>
-          <option value="app">Peerview app</option>
-          <option value="web">Browser</option>
-        </select>
-      </label>
+
+      <SectionTitle icon={Link2}>Invite</SectionTitle>
+      <Segmented
+        label="Link for"
+        value={linkType}
+        options={[
+          { value: 'app', label: 'App' },
+          { value: 'web', label: 'Browser' }
+        ]}
+        onChange={setLinkType}
+      />
       <div className="link-box">{link}</div>
       <div className="row">
         <button className="btn primary" onClick={() => void copy()} disabled={!p.invite}>
+          {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
           {copied ? 'Copied' : 'Copy link'}
         </button>
         <button className="btn" onClick={p.onNewRoom} disabled={p.live} title="Generate a new link: the old one stops working">
+          <RefreshCw size={15} aria-hidden="true" />
           New
         </button>
       </div>
 
-      <label className="field inline">
-        Max viewers
-        <input
-          className="input small"
-          type="number"
-          min={0}
-          value={p.settings.maxViewers}
-          onChange={(e) => set('maxViewers', Math.max(0, Number(e.target.value) || 0))}
-          aria-describedby="max-hint"
-        />
-      </label>
-      <span className="note" id="max-hint">
-        0 = no limit
-      </span>
+      <SectionTitle icon={Lock}>Access</SectionTitle>
       <label className="field">
-        Password (optional)
+        Password
         <input
           className="input"
           type="password"
@@ -86,37 +92,27 @@ export function RoomPanel(p: Props): React.JSX.Element {
           placeholder="None"
         />
       </label>
-      <label className="field inline">
-        Served by your PC
-        <input
-          className="input small"
-          type="number"
-          min={0}
-          value={p.settings.maxDirect}
-          onChange={(e) => set('maxDirect', Math.max(0, Number(e.target.value) || 0))}
-          aria-describedby="direct-hint"
-        />
-      </label>
-      <span className="note" id="direct-hint">
-        Beyond this number, other viewers relay the stream. 0 = all from your PC.
-      </span>
-      <label className="field inline">
-        Approve who joins
-        <input type="checkbox" checked={p.settings.requireApproval} onChange={(e) => set('requireApproval', e.target.checked)} />
-      </label>
+      <Switch label="Approve who joins" checked={p.settings.requireApproval} onChange={(v) => set('requireApproval', v)} />
+      <NumberRow label="Max viewers" hint="0 = no limit" value={p.settings.maxViewers} onChange={(v) => set('maxViewers', v)} />
+      <NumberRow
+        label="Served by your PC"
+        hint="Beyond this, viewers relay the stream to each other. 0 = all from your PC"
+        value={p.settings.maxDirect}
+        onChange={(v) => set('maxDirect', v)}
+      />
 
       {pending.length > 0 && (
         <>
-          <div className="section-title">Waiting · {pending.length}</div>
+          <SectionTitle icon={Users}>Waiting · {pending.length}</SectionTitle>
           <div className="viewer-list">
             {pending.map((v) => (
               <div className="viewer-row pending" key={v.peerId}>
                 <span className="who">{v.name}</span>
-                <button className="mini ok" onClick={() => p.onApprove(v.peerId)}>
-                  Accept
+                <button className="mini ok" onClick={() => p.onApprove(v.peerId)} aria-label={`Accept ${v.name}`}>
+                  <Check size={14} aria-hidden="true" />
                 </button>
-                <button className="mini no" onClick={() => p.onDeny(v.peerId)}>
-                  Reject
+                <button className="mini no" onClick={() => p.onDeny(v.peerId)} aria-label={`Reject ${v.name}`}>
+                  <X size={14} aria-hidden="true" />
                 </button>
               </div>
             ))}
@@ -124,10 +120,10 @@ export function RoomPanel(p: Props): React.JSX.Element {
         </>
       )}
 
-      <div className="section-title">
+      <SectionTitle icon={Users}>
         Viewers · {watching.length}
         {p.settings.maxViewers ? ` / ${p.settings.maxViewers}` : ''}
-      </div>
+      </SectionTitle>
       {watching.length === 0 ? (
         <span className="note">{p.live ? 'No viewers connected.' : 'The room is closed.'}</span>
       ) : (
@@ -142,7 +138,7 @@ export function RoomPanel(p: Props): React.JSX.Element {
                 {v.parent === null && v.rttMs !== null ? ` · ${v.rttMs} ms` : ''}
               </span>
               <button className="mini no" onClick={() => p.onDeny(v.peerId)} aria-label={`Remove ${v.name}`}>
-                ✕
+                <X size={14} aria-hidden="true" />
               </button>
             </div>
           ))}
@@ -153,11 +149,13 @@ export function RoomPanel(p: Props): React.JSX.Element {
       <div className="stats">{p.uploadHint}</div>
       <span className="note">Network: {p.networkLabel}</span>
       {p.live ? (
-        <button className="btn danger" onClick={p.onStop}>
+        <button className="btn danger big" onClick={p.onStop}>
+          <Square size={15} aria-hidden="true" />
           End stream
         </button>
       ) : (
-        <button className="btn go" disabled={!p.canStart || p.starting} onClick={p.onStart}>
+        <button className="btn go big" disabled={!p.canStart || p.starting} onClick={p.onStart}>
+          <Radio size={17} aria-hidden="true" />
           {p.starting ? 'Starting…' : 'Go live'}
         </button>
       )}

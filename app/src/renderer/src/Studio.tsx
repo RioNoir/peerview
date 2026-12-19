@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { DesktopSource, PermissionsStatus, SourceKind, SystemInfo } from '@shared/types'
+import type { PermissionsStatus, SystemInfo } from '@shared/types'
+import { Settings, Users } from 'lucide-react'
+import { SourcePicker, type SelectedSource } from './components/SourcePicker'
 import { SourcePanel } from './components/SourcePanel'
 import { Brand } from './components/Brand'
 import { Preview } from './components/Preview'
@@ -55,15 +57,13 @@ function formatElapsed(ms: number): string {
 export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioProps): React.JSX.Element {
   const [sys, setSys] = useState<SystemInfo | null>(null)
   const [perm, setPerm] = useState<PermissionsStatus | null>(null)
-  const [kind, setKind] = useState<SourceKind>('screen')
-  const [sources, setSources] = useState<DesktopSource[]>([])
+  const [source, setSource] = useState<SelectedSource | null>(null)
+  const [pickerOpen, setPickerOpen] = useState(false)
   const [devices, setDevices] = useState<{ cameras: MediaDeviceInfo[]; mics: MediaDeviceInfo[] }>({ cameras: [], mics: [] })
-  const [selected, setSelected] = useState<Record<SourceKind, string | null>>({ screen: null, window: null, camera: null })
   const [video, setVideo] = useState<VideoSettings>(loadVideoSettings)
   const [stream, setStream] = useState<MediaStream | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [sourcesError, setSourcesError] = useState<string | null>(null)
   const [sourceAudio, setSourceAudio] = useState(true)
   const [sourceHasAudio, setSourceHasAudio] = useState(false)
   const [mics, setMics] = useState<MicInput[]>([{ id: 'mic-1', deviceId: '' }])
@@ -108,30 +108,24 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
     return () => navigator.mediaDevices.removeEventListener('devicechange', refreshDevices)
   }, [refreshDevices])
 
-  const refreshSources = useCallback(async () => {
-    if (kind === 'camera') return
-    let list: DesktopSource[] = []
-    try {
-      list = await window.peerview.listSources(kind)
-      setSourcesError(null)
-    } catch {
-      setSourcesError('Cannot read sources: check the screen recording permission.')
-    }
-    setSources(list)
-    // For screens, pick the first display when nothing is selected
-    setSelected((sel) => (sel[kind] || kind !== 'screen' || !list[0] ? sel : { ...sel, screen: list[0].id }))
-  }, [kind])
-
+  // First launch: share the main display until the user picks something else
   useEffect(() => {
-    setSources([])
-    void refreshSources()
-  }, [refreshSources])
+    if (!sys) return
+    void window.peerview
+      .listSources('screen')
+      .then((list) => {
+        const first = list[0]
+        if (first) setSource((cur) => cur ?? { kind: 'screen', id: first.id, name: first.name, thumbnail: first.thumbnail, appIcon: null })
+      })
+      .catch(() => setError('Cannot read sources: check the screen recording permission.'))
+  }, [sys])
 
   // Start/restart capture when the source changes
-  const selectedId = selected[kind]
+  const kind = source?.kind ?? null
+  const selectedId = source?.id ?? null
   const systemAudio = sys?.systemAudio ?? false
   useEffect(() => {
-    if (!sys || !selectedId) {
+    if (!sys || !selectedId || !kind) {
       setStream(null)
       return
     }
@@ -302,30 +296,28 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
 
   const channels: ChannelView[] = useMemo(() => {
     const list: ChannelView[] = []
-    if (kind !== 'camera') {
+    if (kind && kind !== 'camera') {
       list.push({
         id: 'source',
         label: 'System audio',
+        icon: 'system',
         active: sourceHasAudio,
-        toggle: {
-          label: 'Capture audio',
-          checked: sourceAudio && systemAudio,
-          disabled: !systemAudio,
-          onChange: setSourceAudio
-        },
         hint: !systemAudio
           ? 'Requires macOS 14.2 or later.'
-          : kind === 'window'
-            ? 'Audio from the whole system is captured: single-app audio is coming later.'
-            : sourceAudio && stream && !sourceHasAudio
-              ? 'System audio is not available on this device.'
-              : undefined
+          : !sourceAudio
+            ? 'Turned off: enable it from Change source.'
+            : kind === 'window'
+              ? 'Audio from the whole system is captured: single-app audio is coming later.'
+              : stream && !sourceHasAudio
+                ? 'System audio is not available on this device.'
+                : undefined
       })
     }
     mics.forEach((m, i) => {
       list.push({
         id: m.id,
         label: i === 0 ? 'Microphone' : `Input ${i + 1}`,
+        icon: 'mic',
         devices: devices.mics,
         deviceId: m.deviceId,
         removable: i > 0,
@@ -335,6 +327,8 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
     return list
   }, [kind, sourceHasAudio, sourceAudio, systemAudio, stream, mics, devices.mics])
 
+  const trackSettings = stream?.getVideoTracks()[0]?.getSettings()
+  const resolutionLabel = trackSettings?.width ? `${trackSettings.width}×${trackSettings.height}` : ''
   const showScreenBanner = sys?.platform === 'darwin' && kind !== 'camera' && perm && perm.screen !== 'granted'
   const watchingCount = viewers.filter((v) => v.state === 'watching').length
   const sentKbps = viewers.reduce((sum, v) => sum + (v.kbps ?? 0), 0)
@@ -362,13 +356,11 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
           </span>
         )}
         <button className="btn" onClick={onOpenJoin} disabled={live}>
+          <Users size={15} aria-hidden="true" />
           Join
         </button>
-        <button className="icon-btn" onClick={onOpenSettings} disabled={live} aria-label="Network settings">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-            <circle cx="12" cy="12" r="3" />
-            <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" />
-          </svg>
+        <button className="icon-btn" onClick={onOpenSettings} disabled={live} aria-label="Network settings" title="Network settings">
+          <Settings size={16} />
         </button>
       </header>
       {showScreenBanner && (
@@ -382,14 +374,12 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
       )}
       <div className="workspace">
         <SourcePanel
-          kind={kind}
-          onKind={setKind}
-          sources={sources}
-          cameras={devices.cameras}
-          selectedId={selectedId}
-          onSelect={(id) => setSelected((s) => ({ ...s, [kind]: id }))}
-          onRefresh={() => void refreshSources()}
-          sourcesError={sourcesError}
+          source={source}
+          resolutionLabel={resolutionLabel}
+          onChangeSource={() => {
+            void refreshDevices()
+            setPickerOpen(true)
+          }}
           video={video}
           onVideo={setVideo}
         />
@@ -425,6 +415,19 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
           webBase={webBase(network, WEB_VIEWER_BASE)}
         />
       </div>
+      {pickerOpen && (
+        <SourcePicker
+          current={source}
+          cameras={devices.cameras}
+          systemAudio={{ supported: systemAudio, enabled: sourceAudio }}
+          onClose={() => setPickerOpen(false)}
+          onConfirm={(s, withAudio) => {
+            setSourceAudio(withAudio)
+            setSource(s)
+            setPickerOpen(false)
+          }}
+        />
+      )}
     </div>
   )
 }

@@ -1,153 +1,89 @@
-import type { DesktopSource, SourceKind } from '@shared/types'
-import {
-  BITRATE_OPTIONS,
-  CODECS,
-  FPS_OPTIONS,
-  RESOLUTIONS,
-  formatBitrate,
-  type VideoSettings
-} from '../lib/settings'
+import { useState } from 'react'
+import { AppWindow, ArrowLeftRight, Camera, ChevronDown, ChevronRight, Monitor, SlidersHorizontal } from 'lucide-react'
+import { BITRATE_OPTIONS, CODECS, PRESETS, RESOLUTIONS, formatBitrate, matchPreset, type VideoSettings } from '../lib/settings'
+import type { SelectedSource } from './SourcePicker'
+import { SectionTitle, Segmented, Select, Switch } from './ui'
 
 interface Props {
-  kind: SourceKind
-  onKind: (k: SourceKind) => void
-  sources: DesktopSource[]
-  cameras: MediaDeviceInfo[]
-  selectedId: string | null
-  onSelect: (id: string) => void
-  onRefresh: () => void
-  sourcesError: string | null
+  source: SelectedSource | null
+  resolutionLabel: string
+  onChangeSource: () => void
   video: VideoSettings
   onVideo: (v: VideoSettings) => void
 }
 
-const KINDS: { id: SourceKind; label: string }[] = [
-  { id: 'screen', label: 'Entire screen' },
-  { id: 'window', label: 'Application window' },
-  { id: 'camera', label: 'Webcam / video device' }
-]
+const KIND_LABEL = { screen: 'Entire screen', window: 'Application window', camera: 'Camera' } as const
+const KIND_ICON = { screen: Monitor, window: AppWindow, camera: Camera } as const
 
-export function SourcePanel(p: Props): React.JSX.Element {
-  const set = <K extends keyof VideoSettings>(key: K, value: VideoSettings[K]): void =>
-    p.onVideo({ ...p.video, [key]: value })
+export function SourcePanel({ source, resolutionLabel, onChangeSource, video, onVideo }: Props): React.JSX.Element {
+  const [advanced, setAdvanced] = useState(false)
+  const set = <K extends keyof VideoSettings>(key: K, value: VideoSettings[K]): void => onVideo({ ...video, [key]: value })
+  const KindIcon = source ? KIND_ICON[source.kind] : Monitor
 
   return (
-    <aside className="panel left" aria-label="Source and video settings">
-      <div className="section-title">Video source</div>
-      <div className="kind-list" role="radiogroup" aria-label="Source type">
-        {KINDS.map((k) => (
-          <button
-            key={k.id}
-            role="radio"
-            aria-checked={p.kind === k.id}
-            className={`kind-btn${p.kind === k.id ? ' active' : ''}`}
-            onClick={() => p.onKind(k.id)}
-          >
-            {k.label}
-          </button>
-        ))}
+    <aside className="panel left" aria-label="Source and video quality">
+      <SectionTitle icon={Monitor}>Source</SectionTitle>
+      <div className="source-card">
+        <div className="source-thumb">
+          {source?.thumbnail ? <img src={source.thumbnail} alt="" /> : <KindIcon size={32} aria-hidden="true" />}
+        </div>
+        <div className="source-info">
+          <KindIcon size={16} className="accent" aria-hidden="true" />
+          <div>
+            <strong>{source?.name ?? 'No source selected'}</strong>
+            <span>{source ? `${KIND_LABEL[source.kind]}${resolutionLabel ? ` · ${resolutionLabel}` : ''}` : 'Choose what to share'}</span>
+          </div>
+        </div>
+        <button className="source-change" onClick={onChangeSource}>
+          <ArrowLeftRight size={15} aria-hidden="true" />
+          {source ? 'Change source' : 'Choose source'}
+        </button>
       </div>
 
-      {p.kind === 'camera' ? (
-        <label className="field">
-          Device
-          <select className="select" value={p.selectedId ?? ''} onChange={(e) => p.onSelect(e.target.value)}>
-            <option value="" disabled>
-              Choose a device
-            </option>
-            {p.cameras.map((c, i) => (
-              <option key={c.deviceId} value={c.deviceId}>
-                {c.label || `Camera ${i + 1}`}
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : (
-        <>
-          <div className="section-title">
-            {p.kind === 'screen' ? 'Displays' : 'Open windows'}
-            <span style={{ flex: 1 }} />
-            <button className="link-btn" onClick={p.onRefresh}>
-              Refresh
-            </button>
-          </div>
-          <div className="source-grid">
-            {p.sources.map((s) => (
-              <button
-                key={s.id}
-                className={`source-card${p.selectedId === s.id ? ' active' : ''}`}
-                onClick={() => p.onSelect(s.id)}
-                title={s.name}
-              >
-                {s.thumbnail ? <img className="thumb" src={s.thumbnail} alt="" /> : <div className="thumb" />}
-                <span className="name">
-                  {s.appIcon && <img src={s.appIcon} alt="" />}
-                  {s.name}
-                </span>
-              </button>
-            ))}
-            {p.sources.length === 0 && (
-              <span className={`note${p.sourcesError ? ' warn' : ''}`} style={{ gridColumn: '1 / -1' }}>
-                {p.sourcesError ?? 'No sources found.'}
-              </span>
-            )}
-          </div>
-        </>
-      )}
+      <SectionTitle icon={SlidersHorizontal}>Video quality</SectionTitle>
+      <Segmented
+        label="Preset"
+        value={matchPreset(video)}
+        options={PRESETS.map((p) => ({ value: p.id, label: p.label }))}
+        onChange={(id) => onVideo({ ...video, ...PRESETS.find((p) => p.id === id)!.settings })}
+      />
+      <Select
+        label="Resolution"
+        value={video.resolution}
+        options={RESOLUTIONS.map((r) => ({ value: r.id, label: r.label }))}
+        onChange={(v) => set('resolution', v)}
+      />
+      <Segmented
+        label="Frame rate"
+        value={video.fps}
+        options={[15, 30, 60, 120].map((f) => ({ value: f, label: String(f) }))}
+        onChange={(v) => set('fps', v)}
+      />
+      <Select
+        label="Bitrate per viewer"
+        value={video.bitrate}
+        options={BITRATE_OPTIONS.map((b) => ({ value: b, label: formatBitrate(b) }))}
+        onChange={(v) => set('bitrate', v)}
+      />
 
-      <div className="section-title">Video settings</div>
-      <label className="field">
-        Resolution
-        <select className="select" value={p.video.resolution} onChange={(e) => set('resolution', e.target.value as VideoSettings['resolution'])}>
-          {RESOLUTIONS.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="field">
-        Frame rate
-        <select className="select" value={p.video.fps} onChange={(e) => set('fps', Number(e.target.value))}>
-          {FPS_OPTIONS.map((f) => (
-            <option key={f} value={f}>
-              {f} fps
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="field">
-        Max bitrate per viewer
-        <select className="select" value={p.video.bitrate} onChange={(e) => set('bitrate', Number(e.target.value))}>
-          {BITRATE_OPTIONS.map((b) => (
-            <option key={b} value={b}>
-              {formatBitrate(b)}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="field">
-        Codec
-        <select className="select" value={p.video.codec} onChange={(e) => set('codec', e.target.value as VideoSettings['codec'])}>
-          {CODECS.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="field">
-        Priority
-        <select className="select" value={p.video.priority} onChange={(e) => set('priority', e.target.value as VideoSettings['priority'])}>
-          <option value="motion">Smoothness (games, video)</option>
-          <option value="detail">Sharpness (text, code)</option>
-        </select>
-      </label>
-      {p.kind !== 'camera' && (
-        <label className="field inline">
-          Show cursor
-          <input type="checkbox" checked={p.video.showCursor} onChange={(e) => set('showCursor', e.target.checked)} />
-        </label>
+      <button className="disclosure" aria-expanded={advanced} onClick={() => setAdvanced(!advanced)}>
+        {advanced ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
+        Advanced: codec, priority, cursor
+      </button>
+      {advanced && (
+        <>
+          <Select label="Codec" value={video.codec} options={CODECS.map((c) => ({ value: c.id, label: c.label }))} onChange={(v) => set('codec', v)} />
+          <Segmented
+            label="Priority"
+            value={video.priority}
+            options={[
+              { value: 'motion', label: 'Smoothness' },
+              { value: 'detail', label: 'Sharpness' }
+            ]}
+            onChange={(v) => set('priority', v)}
+          />
+          {source?.kind !== 'camera' && <Switch label="Show cursor" checked={video.showCursor} onChange={(v) => set('showCursor', v)} />}
+        </>
       )}
     </aside>
   )
