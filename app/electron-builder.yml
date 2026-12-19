@@ -1,0 +1,23 @@
+appId: io.github.rionoir.peerview
+productName: Peerview
+directories:
+  buildResources: build
+  output: release
+files:
+  - out/**
+  - package.json
+protocols:
+  - name: Peerview
+    schemes: [peerview]
+mac:
+  category: public.app-category.video
+  target: [dmg, zip]
+  extendInfo:
+    NSCameraUsageDescription: Peerview usa la webcam se la scegli come sorgente.
+    NSMicrophoneUsageDescription: Peerview usa il microfono per l'audio della diretta.
+    NSAudioCaptureUsageDescription: Peerview cattura l'audio di sistema da trasmettere.
+win:
+  target: [nsis]
+linux:
+  target: [AppImage, deb]
+  category: AudioVideo

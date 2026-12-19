@@ -1,0 +1,48 @@
+# Peerview, architettura
+
+Peerview è un'app desktop (macOS, Windows, Linux) per trasmettere in peer-to-peer via WebRTC lo schermo, una finestra o una webcam, con audio di sistema e microfono, senza server propri e senza aprire porte sul router.
+
+## Componenti
+
+| Cartella | Cosa contiene | Stato |
+| --- | --- | --- |
+| `app/` | App desktop Electron + TypeScript + React (host e spettatore) | in corso |
+| `viewer-web/` | Pagina statica per guardare dal browser (GitHub Pages o self-hosted) | da fare |
+| `packages/core/` | Logica condivisa: stanza, signaling, trasporto WebRTC, cifratura | da fare |
+| `selfhosted/` | Pacchetto Docker: TURN (coturn), signaling, SFU facoltativo, pagina viewer | da fare |
+
+## Modalità di rete (scelta al primo avvio)
+
+- **Cloud**: nessun server di Peerview. Il signaling passa da relay pubblici (Nostr / tracker BitTorrent, via Trystero) con messaggi cifrati; NAT traversal con STUN pubblici. Circa il 10% delle connessioni (NAT simmetrici, alcune reti mobili) può fallire senza TURN.
+- **Selfhosted**: l'utente indica l'indirizzo del proprio pacchetto Docker, che fornisce signaling, TURN e, se attivo, un SFU. Le connessioni passano sempre, anche dietro NAT difficili.
+
+## Distribuzione del flusso agli spettatori
+
+WebRTC è punto-punto: senza server ogni spettatore ha una connessione propria e il browser codifica e invia il video una volta per connessione. Banda in upload e CPU dell'host crescono con il numero di spettatori (circa 6 Mbps a persona a 1080p60).
+
+Per non mettere limiti fissi:
+
+1. **Diretto**: l'host serve direttamente i primi spettatori finché la banda misurata lo permette.
+2. **Albero di relay (modalità Cloud)**: oltre quella soglia, gli spettatori con upload sufficiente inoltrano il flusso ad altri spettatori. Ogni salto aggiunge un po' di latenza e un passaggio di ricodifica. Se un nodo esce, i suoi figli vengono ricollegati.
+3. **SFU (modalità Selfhosted)**: l'host invia un solo flusso (con simulcast) al server, che lo replica a tutti. È la soluzione più stabile per stanze grandi.
+
+## Stanza e sicurezza
+
+- Link d'invito con ID stanza casuale (128 bit) e chiave segreta (256 bit) nel frammento `#`, che non viene mai inviato ai relay. La chiave cifra il signaling e autentica gli spettatori.
+- Password facoltativa, verificata con uno scambio challenge-response (la password non viaggia mai in chiaro).
+- Approvazione manuale facoltativa: l'host vede chi chiede di entrare e accetta o rifiuta.
+- Limite spettatori impostabile (0 = nessun limite).
+- I media WebRTC sono sempre cifrati (DTLS-SRTP); in modalità SFU si valuterà la cifratura end-to-end con Insertable Streams.
+
+## Cattura
+
+- Schermo e finestre: `desktopCapturer` + `setDisplayMediaRequestHandler` nel processo main, scelta della sorgente nell'interfaccia di Peerview.
+- Audio di sistema: `audio: 'loopback'`. Su macOS serve la 14.2+ (CoreAudio Tap) e la chiave `NSAudioCaptureUsageDescription`. L'audio di una singola app non è disponibile nativamente in Electron: richiederà un modulo nativo per sistema operativo (fase successiva).
+- Webcam e microfono: `getUserMedia`.
+- Mixer: Web Audio API (guadagno e vu-meter per ingresso), un'unica traccia audio in uscita.
+- L'anteprima mostra lo stream locale della sorgente, non quello ricevuto dagli spettatori.
+
+## Spettatori
+
+- App desktop: link `peerview://join/<stanza>#<chiave>`.
+- Browser: `https://<pagina-viewer>/#<stanza>.<chiave>`, pagina statica senza backend.
