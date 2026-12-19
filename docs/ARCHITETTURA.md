@@ -6,15 +6,14 @@ Peerview è un'app desktop (macOS, Windows, Linux) per trasmettere in peer-to-pe
 
 | Cartella | Cosa contiene | Stato |
 | --- | --- | --- |
-| `app/` | App desktop Electron + TypeScript + React (host e spettatore) | host diretto e spettatore funzionanti |
+| `app/` | App desktop Electron + TypeScript + React (host e spettatore). La logica di rete è in `app/src/renderer/src/net/` | funzionante |
 | `viewer-web/` | Pagina statica per guardare dal browser (GitHub Pages o self-hosted), riusa il codice dello spettatore dell'app | funzionante |
-| `packages/core/` | Logica condivisa: stanza, signaling, trasporto WebRTC, cifratura | da fare |
-| `selfhosted/` | Pacchetto Docker: TURN (coturn), signaling, SFU facoltativo, pagina viewer | da fare |
+| `selfhosted/` | Pacchetto Docker: relay di signaling, TURN (coturn), pagina viewer con HTTPS (Caddy) | funzionante; SFU da fare |
 
 ## Modalità di rete (scelta al primo avvio)
 
 - **Cloud**: nessun server di Peerview. Il signaling passa da relay pubblici (Nostr / tracker BitTorrent, via Trystero) con messaggi cifrati; NAT traversal con STUN pubblici. Circa il 10% delle connessioni (NAT simmetrici, alcune reti mobili) può fallire senza TURN.
-- **Selfhosted**: l'utente indica l'indirizzo del proprio pacchetto Docker, che fornisce signaling, TURN e, se attivo, un SFU. Le connessioni passano sempre, anche dietro NAT difficili.
+- **Selfhosted**: l'utente indica l'indirizzo del proprio pacchetto Docker, che fornisce un relay di signaling (sottoinsieme minimale del protocollo Nostr, senza memoria), un server TURN e la pagina web. Le connessioni passano sempre, anche dietro NAT difficili.
 
 ## Distribuzione del flusso agli spettatori
 

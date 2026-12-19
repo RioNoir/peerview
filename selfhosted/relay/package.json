@@ -1,0 +1,10 @@
+{
+  "name": "peerview-relay",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Relay di signaling minimale (sottoinsieme del protocollo Nostr) per Peerview self-hosted",
+  "type": "module",
+  "main": "server.mjs",
+  "scripts": { "start": "node server.mjs" },
+  "dependencies": { "ws": "^8.18.0" }
+}

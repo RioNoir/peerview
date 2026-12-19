@@ -1,0 +1,23 @@
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	# Relay di signaling (WebSocket)
+	handle_path /relay* {
+		reverse_proxy relay:8080
+	}
+
+	# Pagina per guardare dal browser
+	handle {
+		root * /srv
+		file_server
+		header {
+			Referrer-Policy no-referrer
+			X-Content-Type-Options nosniff
+			Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		}
+	}
+}
