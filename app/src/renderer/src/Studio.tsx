@@ -8,7 +8,7 @@ import { Preview } from './components/Preview'
 import { Mixer, type ChannelView } from './components/Mixer'
 import { RoomPanel } from './components/RoomPanel'
 import { AudioMixer } from './lib/audioMixer'
-import { applyVideoSettings, captureCamera, captureDesktop, captureMicrophone, listDevices, stopStream } from './lib/capture'
+import { applyVideoSettings, videoCapabilities, captureCamera, captureDesktop, captureMicrophone, listDevices, stopStream } from './lib/capture'
 import { formatBitrate, loadVideoSettings, saveVideoSettings, type VideoSettings } from './lib/settings'
 import { loadRoomKeys, newRoomKeys } from './lib/room'
 import { HostSession, type HostRoomSettings, type ViewerInfo } from './net/host'
@@ -177,7 +177,8 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
   // Video settings applied live
   useEffect(() => {
     saveVideoSettings(video)
-    if (stream) void applyVideoSettings(stream, video).catch(() => undefined)
+    if (stream) void applyVideoSettings(stream, video, kind === 'camera' ? 'camera' : 'desktop').catch(() => undefined)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [video, stream])
 
   // Audio level metering
@@ -385,6 +386,7 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
         <SourcePanel
           source={source}
           resolutionLabel={resolutionLabel}
+          maxSize={kind === 'camera' ? videoCapabilities(stream) : null}
           onChangeSource={() => {
             void refreshDevices()
             setPickerOpen(true)
@@ -433,6 +435,8 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
           systemAudio={{ supported: systemAudio, enabled: sourceAudio }}
           onClose={() => setPickerOpen(false)}
           onConfirm={(s, withAudio) => {
+            // Video devices start at their largest mode; the user can pick a smaller one afterwards
+            if (s.kind === 'camera' && source?.id !== s.id) setVideo((v) => ({ ...v, resolution: 'source' }))
             setSourceAudio(withAudio)
             setSource(s)
             setPickerOpen(false)

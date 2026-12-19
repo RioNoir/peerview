@@ -1,7 +1,18 @@
 import { RESOLUTIONS, type VideoSettings } from './settings'
 
-function sizeConstraints(settings: VideoSettings): MediaTrackConstraints {
+export type CaptureKind = 'desktop' | 'camera'
+
+function sizeConstraints(settings: VideoSettings, kind: CaptureKind = 'desktop'): MediaTrackConstraints {
   const res = RESOLUTIONS.find((r) => r.id === settings.resolution)
+  if (kind === 'camera') {
+    // Cameras pick a small default mode (often 640×480) unless asked for more:
+    // "ideal" selects the closest mode the device supports; native = the largest one.
+    return {
+      width: { ideal: res?.width ?? 7680 },
+      height: { ideal: res?.height ?? 4320 },
+      frameRate: { ideal: settings.fps }
+    }
+  }
   const c: MediaTrackConstraints = { frameRate: { ideal: settings.fps, max: settings.fps } }
   if (res?.width && res.height) {
     // max keeps the source aspect ratio without upscaling
@@ -9,6 +20,14 @@ function sizeConstraints(settings: VideoSettings): MediaTrackConstraints {
     c.height = { max: res.height }
   }
   return c
+}
+
+/** Largest size and frame rate the current video device can deliver, if it reports them. */
+export function videoCapabilities(stream: MediaStream | null): { width: number; height: number; fps: number } | null {
+  const track = stream?.getVideoTracks()[0]
+  const caps = track && typeof track.getCapabilities === 'function' ? track.getCapabilities() : null
+  if (!caps?.width?.max || !caps.height?.max) return null
+  return { width: caps.width.max, height: caps.height.max, fps: Math.round(caps.frameRate?.max ?? 0) }
 }
 
 export interface CaptureResult {
@@ -50,7 +69,7 @@ export async function captureCamera(
   audioDeviceId: string | null
 ): Promise<CaptureResult> {
   const stream = await navigator.mediaDevices.getUserMedia({
-    video: { deviceId: { exact: deviceId }, ...sizeConstraints(settings) },
+    video: { deviceId: { exact: deviceId }, ...sizeConstraints(settings, 'camera') },
     audio: audioDeviceId ? { deviceId: { exact: audioDeviceId } } : false
   })
   applyHint(stream, settings)
@@ -70,11 +89,11 @@ export async function captureMicrophone(deviceId: string): Promise<MediaStream> 
 }
 
 /** Applies new settings to an active capture, when possible. */
-export async function applyVideoSettings(stream: MediaStream, settings: VideoSettings): Promise<void> {
+export async function applyVideoSettings(stream: MediaStream, settings: VideoSettings, kind: CaptureKind = 'desktop'): Promise<void> {
   const track = stream.getVideoTracks()[0]
   if (!track) return
   applyHint(stream, settings)
-  await track.applyConstraints(sizeConstraints(settings))
+  await track.applyConstraints(sizeConstraints(settings, kind))
 }
 
 function applyHint(stream: MediaStream, settings: VideoSettings): void {

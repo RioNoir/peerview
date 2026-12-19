@@ -7,6 +7,8 @@ import { SectionTitle, Segmented, Select, Switch } from './ui'
 interface Props {
   source: SelectedSource | null
   resolutionLabel: string
+  /** largest mode of the current video device, to offer only the sizes it supports */
+  maxSize: { width: number; height: number; fps: number } | null
   onChangeSource: () => void
   video: VideoSettings
   onVideo: (v: VideoSettings) => void
@@ -15,7 +17,7 @@ interface Props {
 const KIND_LABEL = { screen: 'Entire screen', window: 'Application window', camera: 'Camera' } as const
 const KIND_ICON = { screen: Monitor, window: AppWindow, camera: Camera } as const
 
-export function SourcePanel({ source, resolutionLabel, onChangeSource, video, onVideo }: Props): React.JSX.Element {
+export function SourcePanel({ source, resolutionLabel, maxSize, onChangeSource, video, onVideo }: Props): React.JSX.Element {
   const [advanced, setAdvanced] = useState(false)
   const set = <K extends keyof VideoSettings>(key: K, value: VideoSettings[K]): void => onVideo({ ...video, [key]: value })
   const KindIcon = source ? KIND_ICON[source.kind] : Monitor
@@ -50,7 +52,10 @@ export function SourcePanel({ source, resolutionLabel, onChangeSource, video, on
       <Select
         label="Resolution"
         value={video.resolution}
-        options={RESOLUTIONS.map((r) => ({ value: r.id, label: r.label }))}
+        options={RESOLUTIONS.filter((r) => !maxSize || !r.height || r.height <= maxSize.height || r.id === video.resolution).map((r) => ({
+          value: r.id,
+          label: r.id === 'source' && maxSize ? `Maximum (${maxSize.width}×${maxSize.height})` : r.label
+        }))}
         onChange={(v) => set('resolution', v)}
       />
       <Segmented
