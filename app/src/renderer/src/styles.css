@@ -234,3 +234,6 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .picker-foot { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-top: 1px solid var(--line); }
 .picker-foot .switch-row { gap: 12px; flex-direction: row-reverse; }
 .panel > *, .center > * { flex-shrink: 0; }
+.titlebar .btn { height: 30px; padding: 0 12px; font-size: 12.5px; border-radius: 7px; gap: 6px; }
+.titlebar .icon-btn { width: 30px; height: 30px; border-radius: 7px; }
+.titlebar .status-pill { height: 30px; box-sizing: border-box; }
