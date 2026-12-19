@@ -46,7 +46,7 @@ export function ViewerScreen({ invite, name, onLeave }: Props): React.JSX.Elemen
 
   return (
     <div className="viewer">
-      <div className={`viewer-bar${navigator.userAgent.includes('Mac OS') ? ' mac' : ''}`}>
+      <div className={`viewer-bar${'peerview' in window && navigator.userAgent.includes('Mac OS') ? ' mac' : ''}`}>
         <strong>{title}</strong>
         {state.kind === 'watching' && (
           <span className="status-pill live">

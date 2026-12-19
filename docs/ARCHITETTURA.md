@@ -7,7 +7,7 @@ Peerview è un'app desktop (macOS, Windows, Linux) per trasmettere in peer-to-pe
 | Cartella | Cosa contiene | Stato |
 | --- | --- | --- |
 | `app/` | App desktop Electron + TypeScript + React (host e spettatore) | host diretto e spettatore funzionanti |
-| `viewer-web/` | Pagina statica per guardare dal browser (GitHub Pages o self-hosted) | da fare |
+| `viewer-web/` | Pagina statica per guardare dal browser (GitHub Pages o self-hosted), riusa il codice dello spettatore dell'app | funzionante |
 | `packages/core/` | Logica condivisa: stanza, signaling, trasporto WebRTC, cifratura | da fare |
 | `selfhosted/` | Pacchetto Docker: TURN (coturn), signaling, SFU facoltativo, pagina viewer | da fare |
 
