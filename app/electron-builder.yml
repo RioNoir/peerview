@@ -15,9 +15,9 @@ mac:
   icon: build/icon.icns
   target: [dmg, zip]
   extendInfo:
-    NSCameraUsageDescription: Peerview usa la webcam se la scegli come sorgente.
-    NSMicrophoneUsageDescription: Peerview usa il microfono per l'audio della diretta.
-    NSAudioCaptureUsageDescription: Peerview cattura l'audio di sistema da trasmettere.
+    NSCameraUsageDescription: Peerview uses the camera when you pick it as a source.
+    NSMicrophoneUsageDescription: Peerview uses the microphone for the stream audio.
+    NSAudioCaptureUsageDescription: Peerview captures system audio to stream it.
 win:
   target: [nsis]
   icon: build/icon.ico

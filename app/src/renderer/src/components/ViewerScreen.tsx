@@ -43,7 +43,7 @@ export function ViewerScreen({ invite, name, onLeave }: Props): React.JSX.Elemen
     if (videoRef.current) videoRef.current.volume = volume
   }, [volume])
 
-  const title = 'roomName' in state ? state.roomName : 'Diretta'
+  const title = 'roomName' in state ? state.roomName : 'Stream'
 
   return (
     <div className="viewer">
@@ -53,7 +53,7 @@ export function ViewerScreen({ invite, name, onLeave }: Props): React.JSX.Elemen
         {state.kind === 'watching' && (
           <span className="status-pill live">
             <span className="dot" />
-            IN DIRETTA
+            LIVE
           </span>
         )}
         {info && <span className="tag">{info}</span>}
@@ -63,24 +63,24 @@ export function ViewerScreen({ invite, name, onLeave }: Props): React.JSX.Elemen
           <input type="range" min={0} max={1} step={0.05} value={volume} onChange={(e) => setVolume(Number(e.target.value))} />
         </label>
         <button className="btn" onClick={() => void stageRef.current?.requestFullscreen()} disabled={!stream}>
-          Schermo intero
+          Fullscreen
         </button>
         <button className="btn danger" onClick={onLeave}>
-          Esci
+          Leave
         </button>
       </div>
       <div className="viewer-stage" ref={stageRef} onDoubleClick={() => void stageRef.current?.requestFullscreen()}>
         <video ref={videoRef} autoPlay playsInline />
         {state.kind !== 'watching' || !stream ? (
           <div className="preview-empty">
-            {state.kind === 'connecting' && <span>Ricerca dell'host…</span>}
-            {state.kind === 'waiting' && <span>Sei in attesa: l'host deve accettarti.</span>}
-            {state.kind === 'watching' && <span>Connesso, in attesa del video…</span>}
+            {state.kind === 'connecting' && <span>Looking for the host…</span>}
+            {state.kind === 'waiting' && <span>Waiting for the host to let you in.</span>}
+            {state.kind === 'watching' && <span>Connected, waiting for video…</span>}
             {state.kind === 'ended' && (
               <>
                 <span>{describeEnd(state.reason)}</span>
                 <button className="btn" onClick={onLeave}>
-                  Torna indietro
+                  Go back
                 </button>
               </>
             )}
@@ -94,12 +94,12 @@ export function ViewerScreen({ invite, name, onLeave }: Props): React.JSX.Elemen
                 }}
               >
                 <label className="field">
-                  Questa stanza è protetta da password
+                  This room is password protected
                   <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus />
                 </label>
-                {state.wrong && <span className="note warn">Password errata, riprova.</span>}
+                {state.wrong && <span className="note warn">Wrong password, try again.</span>}
                 <button className="btn go" type="submit" disabled={!password}>
-                  Entra
+                  Join
                 </button>
               </form>
             )}

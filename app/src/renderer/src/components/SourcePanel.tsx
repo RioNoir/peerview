@@ -22,9 +22,9 @@ interface Props {
 }
 
 const KINDS: { id: SourceKind; label: string }[] = [
-  { id: 'screen', label: 'Schermo intero' },
-  { id: 'window', label: 'Finestra applicazione' },
-  { id: 'camera', label: 'Webcam / dispositivo video' }
+  { id: 'screen', label: 'Entire screen' },
+  { id: 'window', label: 'Application window' },
+  { id: 'camera', label: 'Webcam / video device' }
 ]
 
 export function SourcePanel(p: Props): React.JSX.Element {
@@ -32,9 +32,9 @@ export function SourcePanel(p: Props): React.JSX.Element {
     p.onVideo({ ...p.video, [key]: value })
 
   return (
-    <aside className="panel left" aria-label="Sorgente e impostazioni video">
-      <div className="section-title">Sorgente video</div>
-      <div className="kind-list" role="radiogroup" aria-label="Tipo di sorgente">
+    <aside className="panel left" aria-label="Source and video settings">
+      <div className="section-title">Video source</div>
+      <div className="kind-list" role="radiogroup" aria-label="Source type">
         {KINDS.map((k) => (
           <button
             key={k.id}
@@ -50,14 +50,14 @@ export function SourcePanel(p: Props): React.JSX.Element {
 
       {p.kind === 'camera' ? (
         <label className="field">
-          Dispositivo
+          Device
           <select className="select" value={p.selectedId ?? ''} onChange={(e) => p.onSelect(e.target.value)}>
             <option value="" disabled>
-              Scegli un dispositivo
+              Choose a device
             </option>
             {p.cameras.map((c, i) => (
               <option key={c.deviceId} value={c.deviceId}>
-                {c.label || `Videocamera ${i + 1}`}
+                {c.label || `Camera ${i + 1}`}
               </option>
             ))}
           </select>
@@ -65,10 +65,10 @@ export function SourcePanel(p: Props): React.JSX.Element {
       ) : (
         <>
           <div className="section-title">
-            {p.kind === 'screen' ? 'Display' : 'Finestre aperte'}
+            {p.kind === 'screen' ? 'Displays' : 'Open windows'}
             <span style={{ flex: 1 }} />
             <button className="link-btn" onClick={p.onRefresh}>
-              Aggiorna
+              Refresh
             </button>
           </div>
           <div className="source-grid">
@@ -88,16 +88,16 @@ export function SourcePanel(p: Props): React.JSX.Element {
             ))}
             {p.sources.length === 0 && (
               <span className={`note${p.sourcesError ? ' warn' : ''}`} style={{ gridColumn: '1 / -1' }}>
-                {p.sourcesError ?? 'Nessuna sorgente trovata.'}
+                {p.sourcesError ?? 'No sources found.'}
               </span>
             )}
           </div>
         </>
       )}
 
-      <div className="section-title">Impostazioni video</div>
+      <div className="section-title">Video settings</div>
       <label className="field">
-        Risoluzione
+        Resolution
         <select className="select" value={p.video.resolution} onChange={(e) => set('resolution', e.target.value as VideoSettings['resolution'])}>
           {RESOLUTIONS.map((r) => (
             <option key={r.id} value={r.id}>
@@ -117,7 +117,7 @@ export function SourcePanel(p: Props): React.JSX.Element {
         </select>
       </label>
       <label className="field">
-        Bitrate massimo per spettatore
+        Max bitrate per viewer
         <select className="select" value={p.video.bitrate} onChange={(e) => set('bitrate', Number(e.target.value))}>
           {BITRATE_OPTIONS.map((b) => (
             <option key={b} value={b}>
@@ -137,15 +137,15 @@ export function SourcePanel(p: Props): React.JSX.Element {
         </select>
       </label>
       <label className="field">
-        Priorità
+        Priority
         <select className="select" value={p.video.priority} onChange={(e) => set('priority', e.target.value as VideoSettings['priority'])}>
-          <option value="motion">Fluidità (giochi, video)</option>
-          <option value="detail">Nitidezza (testo, codice)</option>
+          <option value="motion">Smoothness (games, video)</option>
+          <option value="detail">Sharpness (text, code)</option>
         </select>
       </label>
       {p.kind !== 'camera' && (
         <label className="field inline">
-          Mostra il cursore
+          Show cursor
           <input type="checkbox" checked={p.video.showCursor} onChange={(e) => set('showCursor', e.target.checked)} />
         </label>
       )}

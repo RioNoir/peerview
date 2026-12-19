@@ -23,7 +23,7 @@ interface Props {
 export function RoomPanel(p: Props): React.JSX.Element {
   const [linkType, setLinkType] = useState<'app' | 'web'>('app')
   const [copied, setCopied] = useState(false)
-  const link = p.invite ? (linkType === 'app' ? appLink(p.invite) : webLink(p.invite, p.webBase)) : 'Generazione del link…'
+  const link = p.invite ? (linkType === 'app' ? appLink(p.invite) : webLink(p.invite, p.webBase)) : 'Generating link…'
 
   const copy = async (): Promise<void> => {
     if (!p.invite) return
@@ -38,31 +38,31 @@ export function RoomPanel(p: Props): React.JSX.Element {
   const pending = p.viewers.filter((v) => v.state === 'pending')
 
   return (
-    <aside className="panel right" aria-label="Stanza">
-      <div className="section-title">Stanza</div>
+    <aside className="panel right" aria-label="Room">
+      <div className="section-title">Room</div>
       <label className="field">
-        Nome
+        Name
         <input className="input" value={p.settings.roomName} maxLength={60} onChange={(e) => set('roomName', e.target.value)} />
       </label>
       <label className="field">
-        Link per
+        Link for
         <select className="select" value={linkType} onChange={(e) => setLinkType(e.target.value as 'app' | 'web')}>
-          <option value="app">App Peerview</option>
+          <option value="app">Peerview app</option>
           <option value="web">Browser</option>
         </select>
       </label>
       <div className="link-box">{link}</div>
       <div className="row">
         <button className="btn primary" onClick={() => void copy()} disabled={!p.invite}>
-          {copied ? 'Copiato' : 'Copia link'}
+          {copied ? 'Copied' : 'Copy link'}
         </button>
-        <button className="btn" onClick={p.onNewRoom} disabled={p.live} title="Genera un nuovo link: quello vecchio smette di funzionare">
-          Nuovo
+        <button className="btn" onClick={p.onNewRoom} disabled={p.live} title="Generate a new link: the old one stops working">
+          New
         </button>
       </div>
 
       <label className="field inline">
-        Spettatori massimi
+        Max viewers
         <input
           className="input small"
           type="number"
@@ -73,21 +73,21 @@ export function RoomPanel(p: Props): React.JSX.Element {
         />
       </label>
       <span className="note" id="max-hint">
-        0 = nessun limite
+        0 = no limit
       </span>
       <label className="field">
-        Password (facoltativa)
+        Password (optional)
         <input
           className="input"
           type="password"
           autoComplete="new-password"
           value={p.settings.password}
           onChange={(e) => set('password', e.target.value)}
-          placeholder="Nessuna"
+          placeholder="None"
         />
       </label>
       <label className="field inline">
-        Serviti dal tuo PC
+        Served by your PC
         <input
           className="input small"
           type="number"
@@ -98,25 +98,25 @@ export function RoomPanel(p: Props): React.JSX.Element {
         />
       </label>
       <span className="note" id="direct-hint">
-        Oltre questo numero il flusso viene rilanciato da altri spettatori. 0 = tutti dal tuo PC.
+        Beyond this number, other viewers relay the stream. 0 = all from your PC.
       </span>
       <label className="field inline">
-        Approva chi entra
+        Approve who joins
         <input type="checkbox" checked={p.settings.requireApproval} onChange={(e) => set('requireApproval', e.target.checked)} />
       </label>
 
       {pending.length > 0 && (
         <>
-          <div className="section-title">In attesa · {pending.length}</div>
+          <div className="section-title">Waiting · {pending.length}</div>
           <div className="viewer-list">
             {pending.map((v) => (
               <div className="viewer-row pending" key={v.peerId}>
                 <span className="who">{v.name}</span>
                 <button className="mini ok" onClick={() => p.onApprove(v.peerId)}>
-                  Accetta
+                  Accept
                 </button>
                 <button className="mini no" onClick={() => p.onDeny(v.peerId)}>
-                  Rifiuta
+                  Reject
                 </button>
               </div>
             ))}
@@ -125,11 +125,11 @@ export function RoomPanel(p: Props): React.JSX.Element {
       )}
 
       <div className="section-title">
-        Spettatori · {watching.length}
+        Viewers · {watching.length}
         {p.settings.maxViewers ? ` / ${p.settings.maxViewers}` : ''}
       </div>
       {watching.length === 0 ? (
-        <span className="note">{p.live ? 'Nessuno spettatore collegato.' : 'La stanza è chiusa.'}</span>
+        <span className="note">{p.live ? 'No viewers connected.' : 'The room is closed.'}</span>
       ) : (
         <div className="viewer-list">
           {watching.map((v) => (
@@ -138,10 +138,10 @@ export function RoomPanel(p: Props): React.JSX.Element {
                 {v.name}
               </span>
               <span className={`meta${v.parent || v.relayed ? ' relay' : ''}`}>
-                {v.parent ? `via ${names.get(v.parent) ?? 'spettatore'}` : v.relayed ? 'TURN' : 'diretta'}
+                {v.parent ? `via ${names.get(v.parent) ?? 'viewer'}` : v.relayed ? 'TURN' : 'direct'}
                 {v.parent === null && v.rttMs !== null ? ` · ${v.rttMs} ms` : ''}
               </span>
-              <button className="mini no" onClick={() => p.onDeny(v.peerId)} aria-label={`Rimuovi ${v.name}`}>
+              <button className="mini no" onClick={() => p.onDeny(v.peerId)} aria-label={`Remove ${v.name}`}>
                 ✕
               </button>
             </div>
@@ -151,17 +151,17 @@ export function RoomPanel(p: Props): React.JSX.Element {
 
       <div style={{ flex: 1 }} />
       <div className="stats">{p.uploadHint}</div>
-      <span className="note">Rete: {p.networkLabel}</span>
+      <span className="note">Network: {p.networkLabel}</span>
       {p.live ? (
         <button className="btn danger" onClick={p.onStop}>
-          Termina diretta
+          End stream
         </button>
       ) : (
         <button className="btn go" disabled={!p.canStart || p.starting} onClick={p.onStart}>
-          {p.starting ? 'Avvio…' : 'Avvia diretta'}
+          {p.starting ? 'Starting…' : 'Go live'}
         </button>
       )}
-      {!p.canStart && !p.live && <span className="note">Scegli una sorgente per iniziare.</span>}
+      {!p.canStart && !p.live && <span className="note">Choose a source to start.</span>}
     </aside>
   )
 }

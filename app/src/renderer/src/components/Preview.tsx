@@ -31,7 +31,7 @@ export function Preview({ stream, loading, error }: Props): React.JSX.Element {
   return (
     <>
       <div className="section-title">
-        Anteprima sorgente {info && <span className="tag">{info}</span>}
+        Source preview {info && <span className="tag">{info}</span>}
       </div>
       <div className="preview-wrap">
         {/* muted: the preview never plays audio, to avoid feedback */}
@@ -41,13 +41,13 @@ export function Preview({ stream, loading, error }: Props): React.JSX.Element {
             {error ? (
               <span className="error">{error}</span>
             ) : loading ? (
-              <span>Avvio della cattura…</span>
+              <span>Starting capture…</span>
             ) : (
-              <span>Scegli una sorgente a sinistra per vedere l'anteprima.</span>
+              <span>Choose a source on the left to see the preview.</span>
             )}
           </div>
         )}
-        {stream && <div className="preview-badge">Sorgente locale, non ritrasmessa</div>}
+        {stream && <div className="preview-badge">Local source, not the re-streamed feed</div>}
       </div>
     </>
   )

@@ -32,49 +32,49 @@ export function SetupDialog({ initial, onSave, onCancel }: Props): React.JSX.Ele
     <div className="modal-backdrop">
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="setup-title">
         {!initial && <Brand size={28} />}
-        <h2 id="setup-title">Come vuoi collegarti?</h2>
-        <p className="note">Puoi cambiare questa scelta in qualsiasi momento dalle impostazioni.</p>
-        <div className="mode-grid" role="radiogroup" aria-label="Modalità di rete">
+        <h2 id="setup-title">How do you want to connect?</h2>
+        <p className="note">You can change this at any time from the settings.</p>
+        <div className="mode-grid" role="radiogroup" aria-label="Network mode">
           {option(
             'cloud',
             'Cloud',
-            'Nessuna installazione. Le persone si trovano tramite relay pubblici cifrati. Su alcune reti (NAT simmetrici, 4G) la connessione può non riuscire.'
+            'Nothing to install. People find each other through encrypted public relays. On some networks (symmetric NAT, 4G) connections may fail.'
           )}
           {option(
             'selfhosted',
             'Selfhosted',
-            'Usi il tuo pacchetto Docker Peerview: relay privato e server TURN. Le connessioni passano sempre.'
+            'Use your own Peerview Docker package: private relay and TURN server. Connections always go through.'
           )}
         </div>
         {c.mode === 'selfhosted' && (
           <div className="form-grid">
             <label className="field">
-              Indirizzo relay
-              <input className="input" value={c.relayUrl} onChange={(e) => set('relayUrl', e.target.value.trim())} placeholder="wss://peerview.esempio.it/relay" />
+              Relay address
+              <input className="input" value={c.relayUrl} onChange={(e) => set('relayUrl', e.target.value.trim())} placeholder="wss://peerview.example.com/relay" />
             </label>
             <label className="field">
-              Server TURN
-              <input className="input" value={c.turnUrl} onChange={(e) => set('turnUrl', e.target.value.trim())} placeholder="turn:peerview.esempio.it:3478" />
+              TURN server
+              <input className="input" value={c.turnUrl} onChange={(e) => set('turnUrl', e.target.value.trim())} placeholder="turn:peerview.example.com:3478" />
             </label>
             <label className="field">
-              Utente TURN
+              TURN username
               <input className="input" value={c.turnUsername} onChange={(e) => set('turnUsername', e.target.value)} />
             </label>
             <label className="field">
-              Password TURN
+              TURN password
               <input className="input" type="password" value={c.turnCredential} onChange={(e) => set('turnCredential', e.target.value)} />
             </label>
-            {!relayOk && c.relayUrl && <span className="note warn">L'indirizzo deve iniziare con wss://</span>}
+            {!relayOk && c.relayUrl && <span className="note warn">The address must start with wss://</span>}
           </div>
         )}
         <div className="row" style={{ justifyContent: 'flex-end' }}>
           {onCancel && (
             <button className="btn" onClick={onCancel}>
-              Annulla
+              Cancel
             </button>
           )}
           <button className="btn go" disabled={!valid} onClick={() => onSave(c)}>
-            Continua
+            Continue
           </button>
         </div>
       </div>

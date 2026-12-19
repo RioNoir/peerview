@@ -22,13 +22,13 @@ export type ViewerState =
   | { kind: 'ended'; reason: DenyReason | 'not-found' | 'host-left' }
 
 const DENY_TEXT: Record<DenyReason | 'not-found' | 'host-left', string> = {
-  password: 'Password errata.',
-  full: 'La stanza è piena.',
-  rejected: "L'host non ti ha fatto entrare.",
-  kicked: "L'host ti ha rimosso dalla stanza.",
-  ended: 'La diretta è terminata.',
-  'not-found': 'Host non trovato: la diretta non è attiva o il link non è più valido.',
-  'host-left': "L'host si è disconnesso."
+  password: 'Wrong password.',
+  full: 'The room is full.',
+  rejected: 'The host did not let you in.',
+  kicked: 'The host removed you from the room.',
+  ended: 'The stream has ended.',
+  'not-found': 'Host not found: the stream is not live or the link is no longer valid.',
+  'host-left': 'The host disconnected.'
 }
 
 export function describeEnd(reason: DenyReason | 'not-found' | 'host-left'): string {
@@ -162,7 +162,7 @@ export class ViewerSession {
   }
 
   private roomName(): string {
-    return this.hello?.roomName || 'Diretta'
+    return this.hello?.roomName || 'Stream'
   }
 
   private async requestJoin(): Promise<void> {

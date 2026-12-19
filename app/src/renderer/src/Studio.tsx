@@ -21,10 +21,10 @@ interface MicInput {
 
 function describeError(err: unknown): string {
   const name = err instanceof DOMException ? err.name : ''
-  if (name === 'NotAllowedError') return 'Permesso negato: consenti a Peerview la registrazione dello schermo o la fotocamera nelle impostazioni di sistema.'
-  if (name === 'NotReadableError') return 'Il dispositivo è occupato da un\'altra applicazione.'
-  if (name === 'OverconstrainedError') return 'La sorgente non supporta le impostazioni scelte.'
-  return err instanceof Error ? err.message : 'Errore sconosciuto durante la cattura.'
+  if (name === 'NotAllowedError') return 'Permission denied: allow Peerview to record the screen or use the camera in your system settings.'
+  if (name === 'NotReadableError') return 'The device is in use by another application.'
+  if (name === 'OverconstrainedError') return 'The source does not support the selected settings.'
+  return err instanceof Error ? err.message : 'Unknown error while capturing.'
 }
 
 interface StudioProps {
@@ -36,7 +36,7 @@ interface StudioProps {
 const ROOM_SETTINGS_KEY = 'peerview.roomSettings'
 
 function loadRoomSettings(): HostRoomSettings {
-  const base: HostRoomSettings = { roomName: 'La mia diretta', maxViewers: 0, password: '', requireApproval: true, maxDirect: 4 }
+  const base: HostRoomSettings = { roomName: 'My stream', maxViewers: 0, password: '', requireApproval: true, maxDirect: 4 }
   try {
     const raw = localStorage.getItem(ROOM_SETTINGS_KEY)
     // the password is never written to disk
@@ -115,7 +115,7 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
       list = await window.peerview.listSources(kind)
       setSourcesError(null)
     } catch {
-      setSourcesError('Impossibile leggere le sorgenti: controlla il permesso di registrazione dello schermo.')
+      setSourcesError('Cannot read sources: check the screen recording permission.')
     }
     setSources(list)
     // For screens, pick the first display when nothing is selected
@@ -283,7 +283,7 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
       setNow(Date.now())
     } catch (e) {
       hostRef.current = null
-      setError(e instanceof Error ? `Impossibile avviare la stanza: ${e.message}` : 'Impossibile avviare la stanza.')
+      setError(e instanceof Error ? `Cannot start the room: ${e.message}` : 'Cannot start the room.')
     } finally {
       setStarting(false)
     }
@@ -305,27 +305,27 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
     if (kind !== 'camera') {
       list.push({
         id: 'source',
-        label: 'Audio di sistema',
+        label: 'System audio',
         active: sourceHasAudio,
         toggle: {
-          label: 'Cattura audio',
+          label: 'Capture audio',
           checked: sourceAudio && systemAudio,
           disabled: !systemAudio,
           onChange: setSourceAudio
         },
         hint: !systemAudio
-          ? 'Richiede macOS 14.2 o successivo.'
+          ? 'Requires macOS 14.2 or later.'
           : kind === 'window'
-            ? "Viene catturato l'audio dell'intero sistema: l'audio della sola app arriverà più avanti."
+            ? 'Audio from the whole system is captured: single-app audio is coming later.'
             : sourceAudio && stream && !sourceHasAudio
-              ? 'Audio di sistema non disponibile su questo dispositivo.'
+              ? 'System audio is not available on this device.'
               : undefined
       })
     }
     mics.forEach((m, i) => {
       list.push({
         id: m.id,
-        label: i === 0 ? 'Microfono' : `Ingresso ${i + 1}`,
+        label: i === 0 ? 'Microphone' : `Input ${i + 1}`,
         devices: devices.mics,
         deviceId: m.deviceId,
         removable: i > 0,
@@ -339,9 +339,9 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
   const watchingCount = viewers.filter((v) => v.state === 'watching').length
   const sentKbps = viewers.reduce((sum, v) => sum + (v.kbps ?? 0), 0)
   const uploadHint = live
-    ? `Upload attuale: ${formatBitrate(sentKbps)}\nMassimo previsto: ${formatBitrate(video.bitrate * Math.max(1, watchingCount))}`
-    : `Banda per spettatore: ${formatBitrate(video.bitrate)}${
-        roomSettings.maxViewers ? `\nCon ${roomSettings.maxViewers} spettatori: ${formatBitrate(video.bitrate * roomSettings.maxViewers)}` : ''
+    ? `Current upload: ${formatBitrate(sentKbps)}\nExpected max: ${formatBitrate(video.bitrate * Math.max(1, watchingCount))}`
+    : `Bandwidth per viewer: ${formatBitrate(video.bitrate)}${
+        roomSettings.maxViewers ? `\nWith ${roomSettings.maxViewers} viewers: ${formatBitrate(video.bitrate * roomSettings.maxViewers)}` : ''
       }`
 
   return (
@@ -353,18 +353,18 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
         {live ? (
           <span className="status-pill live">
             <span className="dot" />
-            IN DIRETTA · {formatElapsed(now - liveSince)}
+            LIVE · {formatElapsed(now - liveSince)}
           </span>
         ) : (
           <span className="status-pill idle">
             <span className="dot" />
-            {stream ? 'PRONTO' : 'NESSUNA SORGENTE'}
+            {stream ? 'READY' : 'NO SOURCE'}
           </span>
         )}
         <button className="btn" onClick={onOpenJoin} disabled={live}>
-          Partecipa
+          Join
         </button>
-        <button className="icon-btn" onClick={onOpenSettings} disabled={live} aria-label="Impostazioni di rete">
+        <button className="icon-btn" onClick={onOpenSettings} disabled={live} aria-label="Network settings">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
             <circle cx="12" cy="12" r="3" />
             <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" />
@@ -373,10 +373,10 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
       </header>
       {showScreenBanner && (
         <div className="banner" role="alert">
-          Peerview non ha ancora il permesso di registrare lo schermo.
+          Peerview does not have screen recording permission yet.
           <span className="spacer" />
           <button className="btn" onClick={() => void window.peerview.openPrivacySettings('screen')}>
-            Apri impostazioni
+            Open settings
           </button>
         </div>
       )}
@@ -421,7 +421,7 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
           onApprove={(id) => void hostRef.current?.approve(id)}
           onDeny={(id) => void hostRef.current?.deny(id)}
           uploadHint={uploadHint}
-          networkLabel={network.mode === 'cloud' ? 'Cloud (relay pubblici)' : 'Selfhosted'}
+          networkLabel={network.mode === 'cloud' ? 'Cloud (public relays)' : 'Selfhosted'}
           webBase={webBase(network, WEB_VIEWER_BASE)}
         />
       </div>

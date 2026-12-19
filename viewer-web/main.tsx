@@ -41,20 +41,20 @@ function WebViewer(): React.JSX.Element {
               setJoined(true)
             }}
           >
-            <p className="note">Sei stato invitato a guardare una diretta. Il video arriva direttamente dal computer di chi trasmette.</p>
+            <p className="note">You have been invited to watch a stream. The video comes straight from the streamer's computer.</p>
             <label className="field">
-              Il tuo nome
-              <input className="input" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="Come ti vedrà l'host" autoFocus />
+              Your name
+              <input className="input" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="How the host will see you" autoFocus />
             </label>
             <button className="btn go" type="submit">
-              Guarda la diretta
+              Watch the stream
             </button>
           </form>
         ) : (
           <p className="note">
             {location.hash.length > 1
-              ? 'Il link non è valido o è incompleto. Chiedi a chi trasmette di inviartelo di nuovo.'
-              : 'Apri il link d\u2019invito che hai ricevuto per guardare una diretta.'}
+              ? 'This link is invalid or incomplete. Ask the streamer to send it again.'
+              : 'Open the invite link you received to watch a stream.'}
           </p>
         )}
       </div>

@@ -13,7 +13,7 @@ export interface VideoSettings {
 }
 
 export const RESOLUTIONS: { id: ResolutionId; label: string; width?: number; height?: number }[] = [
-  { id: 'source', label: 'Nativa della sorgente' },
+  { id: 'source', label: 'Source native' },
   { id: '2160', label: '3840 × 2160 (4K)', width: 3840, height: 2160 },
   { id: '1440', label: '2560 × 1440', width: 2560, height: 1440 },
   { id: '1080', label: '1920 × 1080', width: 1920, height: 1080 },
@@ -24,10 +24,10 @@ export const RESOLUTIONS: { id: ResolutionId; label: string; width?: number; hei
 export const FPS_OPTIONS = [15, 24, 30, 60, 120]
 export const BITRATE_OPTIONS = [1000, 2500, 4000, 6000, 8000, 12000, 20000]
 export const CODECS: { id: Codec; label: string }[] = [
-  { id: 'VP9', label: 'VP9 (consigliato)' },
+  { id: 'VP9', label: 'VP9 (recommended)' },
   { id: 'H264', label: 'H.264 (hardware)' },
-  { id: 'AV1', label: 'AV1 (più efficiente, più CPU)' },
-  { id: 'VP8', label: 'VP8 (massima compatibilità)' }
+  { id: 'AV1', label: 'AV1 (more efficient, more CPU)' },
+  { id: 'VP8', label: 'VP8 (best compatibility)' }
 ]
 
 export const DEFAULT_VIDEO: VideoSettings = {
@@ -40,7 +40,7 @@ export const DEFAULT_VIDEO: VideoSettings = {
 }
 
 export function formatBitrate(kbps: number): string {
-  return kbps >= 1000 ? `${(kbps / 1000).toLocaleString('it-IT')} Mbps` : `${kbps} kbps`
+  return kbps >= 1000 ? `${(kbps / 1000).toLocaleString('en-US')} Mbps` : `${kbps} kbps`
 }
 
 const KEY = 'peerview.video'

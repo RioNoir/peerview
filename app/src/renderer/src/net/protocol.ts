@@ -60,5 +60,5 @@ export const MAX_NAME = 40
 
 export function cleanName(name: unknown): string {
   const s = typeof name === 'string' ? name.replace(/[\u0000-\u001f\u007f]/g, '').trim() : ''
-  return s.slice(0, MAX_NAME) || 'Ospite'
+  return s.slice(0, MAX_NAME) || 'Guest'
 }

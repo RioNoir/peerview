@@ -31,7 +31,7 @@ function meterClass(db: number): string {
 export function Mixer(p: Props): React.JSX.Element {
   return (
     <>
-      <div className="section-title">Mixer audio</div>
+      <div className="section-title">Audio mixer</div>
       <div className="mixer">
         {p.channels.map((ch) => {
           const level = p.levels[ch.id] ?? -60
@@ -45,7 +45,7 @@ export function Mixer(p: Props): React.JSX.Element {
                   <span className="db">{gain > 0 ? `+${gain}` : gain} dB</span>
                   <button
                     className={`icon-btn${muted ? ' on' : ''}`}
-                    aria-label={muted ? `Riattiva ${ch.label}` : `Silenzia ${ch.label}`}
+                    aria-label={muted ? `Unmute ${ch.label}` : `Mute ${ch.label}`}
                     aria-pressed={muted}
                     onClick={() => p.onMute(ch.id, !muted)}
                     disabled={!ch.active}
@@ -56,7 +56,7 @@ export function Mixer(p: Props): React.JSX.Element {
                     </svg>
                   </button>
                   {ch.removable && (
-                    <button className="icon-btn" aria-label={`Rimuovi ${ch.label}`} onClick={() => p.onRemove(ch.id)}>
+                    <button className="icon-btn" aria-label={`Remove ${ch.label}`} onClick={() => p.onRemove(ch.id)}>
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                         <path d="M6 6l12 12M18 6L6 18" />
                       </svg>
@@ -64,7 +64,7 @@ export function Mixer(p: Props): React.JSX.Element {
                   )}
                 </span>
               </div>
-              <div className="meter" role="meter" aria-label={`Livello ${ch.label}`} aria-valuemin={-60} aria-valuemax={0} aria-valuenow={Math.round(level)}>
+              <div className="meter" role="meter" aria-label={`${ch.label} level`} aria-valuemin={-60} aria-valuemax={0} aria-valuenow={Math.round(level)}>
                 <div className={meterClass(level)} style={{ width: `${muted || !ch.active ? 0 : ((level + 60) / 60) * 100}%` }} />
               </div>
               <input
@@ -73,16 +73,16 @@ export function Mixer(p: Props): React.JSX.Element {
                 max={12}
                 step={1}
                 value={gain}
-                aria-label={`Volume ${ch.label}`}
+                aria-label={`${ch.label} volume`}
                 onChange={(e) => p.onGain(ch.id, Number(e.target.value))}
                 disabled={!ch.active}
               />
               {ch.devices ? (
-                <select className="select" value={ch.deviceId ?? ''} onChange={(e) => p.onDevice(ch.id, e.target.value)} aria-label={`Dispositivo per ${ch.label}`}>
-                  <option value="">Nessuno</option>
+                <select className="select" value={ch.deviceId ?? ''} onChange={(e) => p.onDevice(ch.id, e.target.value)} aria-label={`Device for ${ch.label}`}>
+                  <option value="">None</option>
                   {ch.devices.map((d, i) => (
                     <option key={d.deviceId} value={d.deviceId}>
-                      {d.label || `Ingresso ${i + 1}`}
+                      {d.label || `Input ${i + 1}`}
                     </option>
                   ))}
                 </select>
@@ -103,7 +103,7 @@ export function Mixer(p: Props): React.JSX.Element {
           )
         })}
         <button className="channel add" onClick={p.onAdd}>
-          + Aggiungi ingresso audio
+          + Add audio input
         </button>
       </div>
     </>
