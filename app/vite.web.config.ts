@@ -14,6 +14,7 @@ export default defineConfig({
       react: resolve(__dirname, 'node_modules/react'),
       'react-dom': resolve(__dirname, 'node_modules/react-dom'),
       trystero: resolve(__dirname, 'node_modules/trystero'),
+      'lucide-react': resolve(__dirname, 'node_modules/lucide-react'),
       '@fontsource-variable/inter': resolve(__dirname, 'node_modules/@fontsource-variable/inter'),
       '@fontsource/space-grotesk': resolve(__dirname, 'node_modules/@fontsource/space-grotesk')
     },

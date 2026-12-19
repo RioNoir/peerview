@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { LogIn } from 'lucide-react'
 import { parseInvite, type Invite } from '../net/invite'
 
 interface Props {
@@ -37,6 +38,7 @@ export function JoinDialog({ initialLink = '', onJoin, onCancel }: Props): React
             Cancel
           </button>
           <button type="submit" className="btn go" disabled={!invite}>
+            <LogIn size={15} aria-hidden="true" />
             Join
           </button>
         </div>

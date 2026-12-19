@@ -2,6 +2,7 @@ import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ViewerScreen } from '@renderer/components/ViewerScreen'
 import { Brand } from '@renderer/components/Brand'
+import { Link2Off, Play } from 'lucide-react'
 import { parseInvite, type Invite } from '@renderer/net/invite'
 import '@fontsource-variable/inter'
 import '@fontsource/space-grotesk/700.css'
@@ -46,12 +47,14 @@ function WebViewer(): React.JSX.Element {
               Your name
               <input className="input" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="How the host will see you" autoFocus />
             </label>
-            <button className="btn go" type="submit">
+            <button className="btn go big" type="submit">
+              <Play size={16} aria-hidden="true" />
               Watch the stream
             </button>
           </form>
         ) : (
-          <p className="note">
+          <p className="note state-line">
+            <Link2Off size={16} aria-hidden="true" />
             {location.hash.length > 1
               ? 'This link is invalid or incomplete. Ask the streamer to send it again.'
               : 'Open the invite link you received to watch a stream.'}

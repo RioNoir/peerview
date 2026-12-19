@@ -1,0 +1,14 @@
+{
+  "command": "preview",
+  "root": "/Users/valerio/Documents/personali/peerview/viewer-web",
+  "configFile": "/Users/valerio/Documents/personali/peerview/app/vite.web.config.ts",
+  "mode": "production",
+  "pid": 53396,
+  "startTime": "darwin:Sat Dec 19 22:56:20 2026",
+  "urls": {
+    "local": [
+      "http://localhost:5175/"
+    ],
+    "network": []
+  }
+}

@@ -278,3 +278,12 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .invite-row { flex-direction: column; gap: 8px; }
 .invite-row .invite-link { flex: none; width: 100%; box-sizing: border-box; }
 .btn.invite-copy { width: 100%; }
+
+/* Viewer controls */
+.viewer-bar .volume { display: flex; align-items: center; gap: 6px; }
+.viewer-bar .volume input[type='range'] { width: 110px; accent-color: var(--accent); }
+.viewer-bar .btn { height: 34px; padding: 0 12px; }
+.state-line { display: inline-flex; align-items: center; gap: 8px; }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }

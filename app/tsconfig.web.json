@@ -30,6 +30,9 @@
       ],
       "trystero": [
         "node_modules/trystero"
+      ],
+      "lucide-react": [
+        "node_modules/lucide-react"
       ]
     }
   },

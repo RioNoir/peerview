@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ViewerSession, describeEnd, type ViewerState } from '../net/viewer'
 import type { Invite } from '../net/invite'
+import { ArrowLeft, Clock, Loader2, Lock, LogIn, LogOut, Maximize, Minimize, Volume1, Volume2, VolumeX } from 'lucide-react'
 import { BrandMark } from './Brand'
 
 interface Props {
@@ -13,6 +14,8 @@ export function ViewerScreen({ invite, name, onLeave }: Props): React.JSX.Elemen
   const [state, setState] = useState<ViewerState>({ kind: 'connecting' })
   const [stream, setStream] = useState<MediaStream | null>(null)
   const [volume, setVolume] = useState(1)
+  const [muted, setMuted] = useState(false)
+  const [isFullscreen, setIsFullscreen] = useState(false)
   const [password, setPassword] = useState('')
   const [info, setInfo] = useState('')
   const sessionRef = useRef<ViewerSession | null>(null)
@@ -40,8 +43,22 @@ export function ViewerScreen({ invite, name, onLeave }: Props): React.JSX.Elemen
   }, [stream])
 
   useEffect(() => {
-    if (videoRef.current) videoRef.current.volume = volume
-  }, [volume])
+    if (!videoRef.current) return
+    videoRef.current.volume = volume
+    videoRef.current.muted = muted
+  }, [volume, muted])
+
+  useEffect(() => {
+    const onChange = (): void => setIsFullscreen(document.fullscreenElement === stageRef.current)
+    document.addEventListener('fullscreenchange', onChange)
+    return () => document.removeEventListener('fullscreenchange', onChange)
+  }, [])
+
+  const toggleFullscreen = (): void => {
+    if (document.fullscreenElement) void document.exitFullscreen()
+    else void stageRef.current?.requestFullscreen()
+  }
+  const VolumeIcon = muted || volume === 0 ? VolumeX : volume < 0.5 ? Volume1 : Volume2
 
   const title = 'roomName' in state ? state.roomName : 'Stream'
 
@@ -58,28 +75,59 @@ export function ViewerScreen({ invite, name, onLeave }: Props): React.JSX.Elemen
         )}
         {info && <span className="tag">{info}</span>}
         <span className="spacer" />
-        <label className="field inline" style={{ gap: 8 }}>
-          Volume
-          <input type="range" min={0} max={1} step={0.05} value={volume} onChange={(e) => setVolume(Number(e.target.value))} />
-        </label>
-        <button className="btn" onClick={() => void stageRef.current?.requestFullscreen()} disabled={!stream}>
-          Fullscreen
+        <div className="volume">
+          <button className="icon-btn" onClick={() => setMuted(!muted)} aria-label={muted ? 'Unmute' : 'Mute'} title={muted ? 'Unmute' : 'Mute'}>
+            <VolumeIcon size={16} />
+          </button>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={muted ? 0 : volume}
+            aria-label="Volume"
+            onChange={(e) => {
+              setVolume(Number(e.target.value))
+              setMuted(false)
+            }}
+          />
+        </div>
+        <button className="btn" onClick={toggleFullscreen} disabled={!stream}>
+          {isFullscreen ? <Minimize size={15} aria-hidden="true" /> : <Maximize size={15} aria-hidden="true" />}
+          {isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
         </button>
         <button className="btn danger" onClick={onLeave}>
+          <LogOut size={15} aria-hidden="true" />
           Leave
         </button>
       </div>
-      <div className="viewer-stage" ref={stageRef} onDoubleClick={() => void stageRef.current?.requestFullscreen()}>
+      <div className="viewer-stage" ref={stageRef} onDoubleClick={toggleFullscreen}>
         <video ref={videoRef} autoPlay playsInline />
         {state.kind !== 'watching' || !stream ? (
           <div className="preview-empty">
-            {state.kind === 'connecting' && <span>Looking for the host…</span>}
-            {state.kind === 'waiting' && <span>Waiting for the host to let you in.</span>}
-            {state.kind === 'watching' && <span>Connected, waiting for video…</span>}
+            {state.kind === 'connecting' && (
+              <span className="state-line">
+                <Loader2 size={18} className="spin" aria-hidden="true" />
+                Looking for the host…
+              </span>
+            )}
+            {state.kind === 'waiting' && (
+              <span className="state-line">
+                <Clock size={18} aria-hidden="true" />
+                Waiting for the host to let you in.
+              </span>
+            )}
+            {state.kind === 'watching' && (
+              <span className="state-line">
+                <Loader2 size={18} className="spin" aria-hidden="true" />
+                Connected, waiting for video…
+              </span>
+            )}
             {state.kind === 'ended' && (
               <>
                 <span>{describeEnd(state.reason)}</span>
                 <button className="btn" onClick={onLeave}>
+                  <ArrowLeft size={15} aria-hidden="true" />
                   Go back
                 </button>
               </>
@@ -94,11 +142,15 @@ export function ViewerScreen({ invite, name, onLeave }: Props): React.JSX.Elemen
                 }}
               >
                 <label className="field">
-                  This room is password protected
+                  <span className="state-line">
+                    <Lock size={15} aria-hidden="true" />
+                    This room is password protected
+                  </span>
                   <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus />
                 </label>
                 {state.wrong && <span className="note warn">Wrong password, try again.</span>}
                 <button className="btn go" type="submit" disabled={!password}>
+                  <LogIn size={15} aria-hidden="true" />
                   Join
                 </button>
               </form>
