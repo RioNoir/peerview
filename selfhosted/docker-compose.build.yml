@@ -1,0 +1,8 @@
+# Override to build the images from this repository instead of pulling them.
+services:
+  web:
+    build:
+      context: ..
+      dockerfile: selfhosted/web/Dockerfile
+  relay:
+    build: ./relay

@@ -7,6 +7,10 @@ if ! command -v docker >/dev/null 2>&1; then
   echo "Docker is not installed: https://docs.docker.com/engine/install/" >&2
   exit 1
 fi
+if ! docker compose version >/dev/null 2>&1; then
+  echo "Docker Compose v2 is required: https://docs.docker.com/compose/install/" >&2
+  exit 1
+fi
 
 if [ ! -f .env ]; then
   printf "Server domain (e.g. peerview.example.com): "; read -r DOMAIN
@@ -23,11 +27,18 @@ TURN_USER=peerview
 TURN_PASSWORD=$PASS
 TURN_MIN_PORT=49160
 TURN_MAX_PORT=49200
+PEERVIEW_VERSION=latest
 ENV
   echo "Created .env"
 fi
 
-docker compose up -d --build
+if [ "${1:-}" = "--build" ]; then
+  # build the images from this repository
+  docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+else
+  docker compose pull
+  docker compose up -d
+fi
 . ./.env
 echo
 echo "Self-hosted Peerview is running. In the app choose Selfhosted and enter:"

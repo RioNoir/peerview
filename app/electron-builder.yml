@@ -1,5 +1,6 @@
 appId: io.github.rionoir.peerview
 productName: Peerview
+copyright: Copyright © RioNoir
 directories:
   buildResources: build
   output: release
@@ -7,6 +8,7 @@ files:
   - out/**
   - resources/**
   - package.json
+artifactName: ${productName}-${version}-${os}-${arch}.${ext}
 protocols:
   - name: Peerview
     schemes: [peerview]
@@ -14,6 +16,10 @@ mac:
   category: public.app-category.video
   icon: build/icon.icns
   target: [dmg, zip]
+  hardenedRuntime: true
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  notarize: false
   extendInfo:
     NSCameraUsageDescription: Peerview uses the camera when you pick it as a source.
     NSMicrophoneUsageDescription: Peerview uses the microphone for the stream audio.
@@ -21,7 +27,15 @@ mac:
 win:
   target: [nsis]
   icon: build/icon.ico
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  artifactName: ${productName}-${version}-windows-setup.${ext}
 linux:
   target: [AppImage, deb]
   category: AudioVideo
   icon: build/icons
+  synopsis: Peer-to-peer screen and webcam streaming
+  maintainer: RioNoir <61906576+RioNoir@users.noreply.github.com>
+deb:
+  depends: [libnotify4, libxtst6, libnss3, libpipewire-0.3-0]
