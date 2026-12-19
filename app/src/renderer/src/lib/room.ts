@@ -1,27 +1,28 @@
-/** Identità della stanza: ID pubblico (128 bit) e chiave segreta (256 bit) nel frammento del link. */
-export interface RoomIdentity {
-  roomId: string
-  secret: string
+import { randomToken } from '../net/invite'
+
+/** Stanza persistente: lo stesso link resta valido tra un avvio e l'altro finché non se ne genera uno nuovo. */
+export interface RoomKeys {
+  r: string
+  k: string
 }
 
-function b64url(bytes: Uint8Array): string {
-  let s = ''
-  for (const b of bytes) s += String.fromCharCode(b)
-  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-}
+const KEY = 'peerview.room'
 
-export function createRoomIdentity(): RoomIdentity {
-  return {
-    roomId: b64url(crypto.getRandomValues(new Uint8Array(16))),
-    secret: b64url(crypto.getRandomValues(new Uint8Array(32)))
+export function loadRoomKeys(): RoomKeys {
+  try {
+    const raw = localStorage.getItem(KEY)
+    if (raw) {
+      const v = JSON.parse(raw) as RoomKeys
+      if (typeof v.r === 'string' && typeof v.k === 'string') return v
+    }
+  } catch {
+    // ignora e rigenera
   }
+  return newRoomKeys()
 }
 
-/** Il segreto sta dopo il #: non viene mai inviato ai relay né al server della pagina web. */
-export function appLink(r: RoomIdentity): string {
-  return `peerview://join/${r.roomId}#${r.secret}`
-}
-
-export function webLink(r: RoomIdentity, base: string): string {
-  return `${base.replace(/\/$/, '')}/#${r.roomId}.${r.secret}`
+export function newRoomKeys(): RoomKeys {
+  const keys = { r: randomToken(16), k: randomToken(32) }
+  localStorage.setItem(KEY, JSON.stringify(keys))
+  return keys
 }

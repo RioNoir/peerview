@@ -29,4 +29,7 @@ export interface PeerviewApi {
   systemInfo(): Promise<SystemInfo>
   permissions(): Promise<PermissionsStatus>
   openPrivacySettings(pane: 'screen' | 'camera' | 'microphone'): Promise<void>
+  /** Link peerview:// con cui è stata aperta l'app, se presente (consumato alla lettura). */
+  takePendingLink(): Promise<string | null>
+  onDeepLink(fn: (url: string) => void): () => void
 }

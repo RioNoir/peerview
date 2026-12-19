@@ -5,6 +5,24 @@ import type { DesktopSource, PermissionsStatus, PermissionState, SystemInfo } fr
 
 /** Sorgente scelta nell'interfaccia, consumata dalla prossima getDisplayMedia. */
 let pendingCapture: { sourceId: string; withAudio: boolean } | null = null
+/** Link peerview:// ricevuto prima che la finestra fosse pronta. */
+let pendingLink: string | null = null
+
+function findLink(argv: string[]): string | null {
+  return argv.find((a) => a.startsWith('peerview://')) ?? null
+}
+
+function deliverLink(url: string): void {
+  if (!url.startsWith('peerview://') || url.length > 4096) return
+  const [win] = BrowserWindow.getAllWindows()
+  if (win && !win.webContents.isLoading()) {
+    win.webContents.send('link:open', url)
+    if (win.isMinimized()) win.restore()
+    win.focus()
+  } else {
+    pendingLink = url
+  }
+}
 
 function macosVersion(): number[] {
   // Darwin 23.2 = macOS 14.2; la versione di sistema reale arriva da process.getSystemVersion()
@@ -109,6 +127,12 @@ function registerIpc(): void {
       }))
   })
 
+  ipcMain.handle('link:take', () => {
+    const l = pendingLink
+    pendingLink = null
+    return l
+  })
+
   ipcMain.handle('capture:prepare', (_e, sourceId: string, withAudio: boolean) => {
     if (typeof sourceId !== 'string') throw new Error('sourceId non valido')
     pendingCapture = { sourceId, withAudio: Boolean(withAudio) }
@@ -143,11 +167,29 @@ function registerIpc(): void {
   })
 }
 
+// Profilo separato (solo per sviluppo/test): permette due istanze sulla stessa macchina
+const profile = process.env['PEERVIEW_PROFILE']
+if (profile && /^[a-z0-9-]{1,32}$/i.test(profile)) {
+  app.setPath('userData', `${app.getPath('userData')}-${profile}`)
+}
+
 // Un'unica istanza: i link peerview:// aperti dopo vanno alla finestra esistente
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
-  app.setAsDefaultProtocolClient('peerview')
+  // In sviluppo serve passare il percorso dello script per registrare il protocollo
+  if (process.defaultApp && process.argv[1]) {
+    app.setAsDefaultProtocolClient('peerview', process.execPath, [process.argv[1]])
+  } else {
+    app.setAsDefaultProtocolClient('peerview')
+  }
+  pendingLink = findLink(process.argv)
+
+  // macOS: link aperti dal sistema
+  app.on('open-url', (event, url) => {
+    event.preventDefault()
+    deliverLink(url)
+  })
 
   app.whenReady().then(() => {
     registerCaptureHandler()
@@ -158,7 +200,10 @@ if (!app.requestSingleInstanceLock()) {
     })
   })
 
-  app.on('second-instance', () => {
+  // Windows e Linux: il link arriva come argomento della seconda istanza
+  app.on('second-instance', (_e, argv) => {
+    const link = findLink(argv)
+    if (link) deliverLink(link)
     const [win] = BrowserWindow.getAllWindows()
     if (win) {
       if (win.isMinimized()) win.restore()

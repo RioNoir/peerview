@@ -6,7 +6,7 @@ Peerview è un'app desktop (macOS, Windows, Linux) per trasmettere in peer-to-pe
 
 | Cartella | Cosa contiene | Stato |
 | --- | --- | --- |
-| `app/` | App desktop Electron + TypeScript + React (host e spettatore) | in corso |
+| `app/` | App desktop Electron + TypeScript + React (host e spettatore) | host diretto e spettatore funzionanti |
 | `viewer-web/` | Pagina statica per guardare dal browser (GitHub Pages o self-hosted) | da fare |
 | `packages/core/` | Logica condivisa: stanza, signaling, trasporto WebRTC, cifratura | da fare |
 | `selfhosted/` | Pacchetto Docker: TURN (coturn), signaling, SFU facoltativo, pagina viewer | da fare |
@@ -28,8 +28,9 @@ Per non mettere limiti fissi:
 
 ## Stanza e sicurezza
 
-- Link d'invito con ID stanza casuale (128 bit) e chiave segreta (256 bit) nel frammento `#`, che non viene mai inviato ai relay. La chiave cifra il signaling e autentica gli spettatori.
-- Password facoltativa, verificata con uno scambio challenge-response (la password non viaggia mai in chiaro).
+- Il link d'invito porta tutto nel frammento `#` (mai inviato a relay o server web): ID stanza (128 bit), chiave segreta (256 bit) che cifra il signaling (AES-GCM, chiave derivata con PBKDF2), userId dell'host derivato dalla sua chiave pubblica e, in modalità Selfhosted, l'indirizzo del relay.
+- Gli spettatori accettano video e comandi solo dal peer che dimostra di possedere la chiave dell'host (identità verificata contro il certificato DTLS da Trystero), quindi un link inoltrato non permette di impersonare l'host.
+- Password facoltativa: lo spettatore invia un HMAC legato agli ID dei due peer, mai la password; l'host non la salva su disco.
 - Approvazione manuale facoltativa: l'host vede chi chiede di entrare e accetta o rifiuta.
 - Limite spettatori impostabile (0 = nessun limite).
 - I media WebRTC sono sempre cifrati (DTLS-SRTP); in modalità SFU si valuterà la cifratura end-to-end con Insertable Streams.
@@ -44,5 +45,13 @@ Per non mettere limiti fissi:
 
 ## Spettatori
 
-- App desktop: link `peerview://join/<stanza>#<chiave>`.
-- Browser: `https://<pagina-viewer>/#<stanza>.<chiave>`, pagina statica senza backend.
+- App desktop: link `peerview://join#<invito>`.
+- Browser: `https://<pagina-viewer>/#<invito>`, pagina statica senza backend.
+
+## Test locale con due istanze
+
+```bash
+cd app && npm run build
+PEERVIEW_PROFILE=host npx electron . --use-fake-device-for-media-stream
+PEERVIEW_PROFILE=viewer npx electron . --use-fake-device-for-media-stream
+```

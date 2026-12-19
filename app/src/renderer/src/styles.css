@@ -121,3 +121,36 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .banner { margin: 12px 16px 0; padding: 10px 14px; border-radius: 8px; background: #2a2112; border: 1px solid #5a4520; color: #f1cf8f; display: flex; align-items: center; gap: 12px; }
 .banner .spacer { flex: 1; }
 .error { color: #ff8a8c; }
+
+/* Finestre modali */
+.modal-backdrop { position: fixed; inset: 0; background: rgba(5, 6, 8, 0.72); display: flex; align-items: center; justify-content: center; z-index: 10; }
+.modal { width: min(640px, calc(100% - 48px)); background: var(--bar); border: 1px solid var(--line-2); border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 16px; user-select: text; }
+.modal h2 { margin: 0; font-size: 20px; }
+.mode-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.mode-card { text-align: left; padding: 16px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--panel); display: flex; flex-direction: column; gap: 6px; color: var(--muted); }
+.mode-card strong { color: var(--text); font-size: 15px; }
+.mode-card.active { border-color: var(--accent); background: var(--accent-bg); }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.form-grid > :first-child, .form-grid > .note { grid-column: 1 / -1; }
+
+/* Spettatori nel pannello stanza */
+.viewer-list { display: flex; flex-direction: column; gap: 6px; }
+.viewer-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 6px; background: var(--panel); }
+.viewer-row .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.viewer-row .meta { font-family: var(--mono); font-size: 11px; color: var(--ok); }
+.viewer-row .meta.relay { color: var(--warn); }
+.viewer-row.pending { border: 1px dashed var(--warn); }
+.mini { padding: 4px 8px; border-radius: 6px; font-size: 12px; border: 1px solid var(--line-2); background: var(--bg); }
+.mini.ok { border-color: #1f5a40; color: var(--ok); }
+.mini.no { border-color: #5a2124; color: #ff8a8c; }
+
+/* Schermata spettatore */
+.viewer { height: 100%; display: flex; flex-direction: column; background: #000; }
+.viewer-bar { height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 16px; background: var(--bar); border-bottom: 1px solid var(--line); -webkit-app-region: drag; }
+.viewer-bar.mac { padding-left: 84px; }
+.viewer-bar .spacer { flex: 1; }
+.viewer-bar button, .viewer-bar input, .viewer-bar label { -webkit-app-region: no-drag; }
+.viewer-stage { flex: 1; position: relative; min-height: 0; background: #000; }
+.viewer-stage video { width: 100%; height: 100%; object-fit: contain; display: block; }
+.password-form { display: flex; flex-direction: column; gap: 10px; width: 320px; text-align: left; }
+.titlebar .icon-btn { width: 32px; height: 32px; }

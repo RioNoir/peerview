@@ -6,7 +6,13 @@ const api: PeerviewApi = {
   prepareCapture: (sourceId, withAudio) => ipcRenderer.invoke('capture:prepare', sourceId, withAudio),
   systemInfo: () => ipcRenderer.invoke('system:info'),
   permissions: () => ipcRenderer.invoke('system:permissions'),
-  openPrivacySettings: (pane) => ipcRenderer.invoke('system:open-privacy', pane)
+  openPrivacySettings: (pane) => ipcRenderer.invoke('system:open-privacy', pane),
+  takePendingLink: () => ipcRenderer.invoke('link:take'),
+  onDeepLink: (fn) => {
+    const handler = (_e: Electron.IpcRendererEvent, url: string): void => fn(url)
+    ipcRenderer.on('link:open', handler)
+    return () => ipcRenderer.removeListener('link:open', handler)
+  }
 }
 
 contextBridge.exposeInMainWorld('peerview', api)
