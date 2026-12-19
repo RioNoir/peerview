@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Check, Copy, Link2, Lock, Radio, RefreshCw, Square, Users, X } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, Copy, Radio, RefreshCw, Settings2, Square, Users, X } from 'lucide-react'
 import { appLink, webLink, type Invite } from '../net/invite'
 import type { HostRoomSettings, ViewerInfo } from '../net/host'
-import { SectionTitle, Segmented, Switch } from './ui'
+import { SectionTitle, Switch } from './ui'
 
 interface Props {
   invite: Invite | null
@@ -24,7 +24,7 @@ interface Props {
 
 function NumberRow({ label, value, onChange, hint }: { label: string; value: number; onChange: (v: number) => void; hint: string }): React.JSX.Element {
   return (
-    <label className="number-row" title={hint}>
+    <label className="number-row">
       <span>
         {label}
         <small>{hint}</small>
@@ -37,10 +37,11 @@ function NumberRow({ label, value, onChange, hint }: { label: string; value: num
 export function RoomPanel(p: Props): React.JSX.Element {
   const [linkType, setLinkType] = useState<'app' | 'web'>('app')
   const [copied, setCopied] = useState(false)
-  const link = p.invite ? (linkType === 'app' ? appLink(p.invite) : webLink(p.invite, p.webBase)) : 'Generating link…'
+  const [showSettings, setShowSettings] = useState(false)
+  const link = p.invite ? (linkType === 'app' ? appLink(p.invite) : webLink(p.invite, p.webBase)) : ''
 
   const copy = async (): Promise<void> => {
-    if (!p.invite) return
+    if (!link) return
     await navigator.clipboard.writeText(link)
     setCopied(true)
     setTimeout(() => setCopied(false), 1500)
@@ -50,104 +51,16 @@ export function RoomPanel(p: Props): React.JSX.Element {
   const watching = p.viewers.filter((v) => v.state === 'watching')
   const pending = p.viewers.filter((v) => v.state === 'pending')
   const names = new Map(p.viewers.map((v) => [v.peerId, v.name]))
+  const s = p.settings
+  const summary = [
+    s.password ? 'Password' : 'No password',
+    s.requireApproval ? 'approval on' : 'open',
+    s.maxViewers ? `max ${s.maxViewers}` : 'no limit'
+  ].join(' · ')
 
   return (
     <aside className="panel right" aria-label="Room">
-      <label className="field">
-        Room name
-        <input className="input" value={p.settings.roomName} maxLength={60} onChange={(e) => set('roomName', e.target.value)} />
-      </label>
-
-      <SectionTitle icon={Link2}>Invite</SectionTitle>
-      <Segmented
-        label="Link for"
-        value={linkType}
-        options={[
-          { value: 'app', label: 'App' },
-          { value: 'web', label: 'Browser' }
-        ]}
-        onChange={setLinkType}
-      />
-      <div className="link-box">{link}</div>
-      <div className="row">
-        <button className="btn primary" onClick={() => void copy()} disabled={!p.invite}>
-          {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
-          {copied ? 'Copied' : 'Copy link'}
-        </button>
-        <button className="btn" onClick={p.onNewRoom} disabled={p.live} title="Generate a new link: the old one stops working">
-          <RefreshCw size={15} aria-hidden="true" />
-          New
-        </button>
-      </div>
-
-      <SectionTitle icon={Lock}>Access</SectionTitle>
-      <label className="field">
-        Password
-        <input
-          className="input"
-          type="password"
-          autoComplete="new-password"
-          value={p.settings.password}
-          onChange={(e) => set('password', e.target.value)}
-          placeholder="None"
-        />
-      </label>
-      <Switch label="Approve who joins" checked={p.settings.requireApproval} onChange={(v) => set('requireApproval', v)} />
-      <NumberRow label="Max viewers" hint="0 = no limit" value={p.settings.maxViewers} onChange={(v) => set('maxViewers', v)} />
-      <NumberRow
-        label="Served by your PC"
-        hint="Beyond this, viewers relay the stream to each other. 0 = all from your PC"
-        value={p.settings.maxDirect}
-        onChange={(v) => set('maxDirect', v)}
-      />
-
-      {pending.length > 0 && (
-        <>
-          <SectionTitle icon={Users}>Waiting · {pending.length}</SectionTitle>
-          <div className="viewer-list">
-            {pending.map((v) => (
-              <div className="viewer-row pending" key={v.peerId}>
-                <span className="who">{v.name}</span>
-                <button className="mini ok" onClick={() => p.onApprove(v.peerId)} aria-label={`Accept ${v.name}`}>
-                  <Check size={14} aria-hidden="true" />
-                </button>
-                <button className="mini no" onClick={() => p.onDeny(v.peerId)} aria-label={`Reject ${v.name}`}>
-                  <X size={14} aria-hidden="true" />
-                </button>
-              </div>
-            ))}
-          </div>
-        </>
-      )}
-
-      <SectionTitle icon={Users}>
-        Viewers · {watching.length}
-        {p.settings.maxViewers ? ` / ${p.settings.maxViewers}` : ''}
-      </SectionTitle>
-      {watching.length === 0 ? (
-        <span className="note">{p.live ? 'No viewers connected.' : 'The room is closed.'}</span>
-      ) : (
-        <div className="viewer-list">
-          {watching.map((v) => (
-            <div className="viewer-row" key={v.peerId}>
-              <span className="who" title={v.name}>
-                {v.name}
-              </span>
-              <span className={`meta${v.parent || v.relayed ? ' relay' : ''}`}>
-                {v.parent ? `via ${names.get(v.parent) ?? 'viewer'}` : v.relayed ? 'TURN' : 'direct'}
-                {v.parent === null && v.rttMs !== null ? ` · ${v.rttMs} ms` : ''}
-              </span>
-              <button className="mini no" onClick={() => p.onDeny(v.peerId)} aria-label={`Remove ${v.name}`}>
-                <X size={14} aria-hidden="true" />
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-
-      <div style={{ flex: 1 }} />
-      <div className="stats">{p.uploadHint}</div>
-      <span className="note">Network: {p.networkLabel}</span>
+      {/* Main action first */}
       {p.live ? (
         <button className="btn danger big" onClick={p.onStop}>
           <Square size={15} aria-hidden="true" />
@@ -159,7 +72,113 @@ export function RoomPanel(p: Props): React.JSX.Element {
           {p.starting ? 'Starting…' : 'Go live'}
         </button>
       )}
-      {!p.canStart && !p.live && <span className="note">Choose a source to start.</span>}
+      <div className="stats">{p.canStart || p.live ? p.uploadHint : 'Choose a source to start.'}</div>
+
+      {/* Invite: one line with copy */}
+      <div className="invite">
+        <div className="invite-head">
+          <span>Invite link</span>
+          <div className="mini-tabs" role="radiogroup" aria-label="Link for">
+            {(['app', 'web'] as const).map((t) => (
+              <button key={t} role="radio" aria-checked={linkType === t} className={linkType === t ? 'active' : ''} onClick={() => setLinkType(t)}>
+                {t === 'app' ? 'App' : 'Browser'}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="invite-row">
+          <input className="input invite-link" readOnly value={link || 'Generating…'} aria-label="Invite link" onFocus={(e) => e.target.select()} />
+          <button className="btn primary invite-copy" onClick={() => void copy()} disabled={!link} aria-label="Copy link">
+            {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
+            {copied ? 'Copied' : 'Copy'}
+          </button>
+        </div>
+        <button className="text-btn" onClick={p.onNewRoom} disabled={p.live}>
+          <RefreshCw size={12} aria-hidden="true" />
+          New link (the old one stops working)
+        </button>
+      </div>
+
+      {/* Viewers */}
+      <SectionTitle icon={Users}>
+        Viewers · {watching.length}
+        {s.maxViewers ? ` / ${s.maxViewers}` : ''}
+      </SectionTitle>
+      {pending.length > 0 && (
+        <div className="viewer-list">
+          {pending.map((v) => (
+            <div className="viewer-row pending" key={v.peerId}>
+              <span className="who">
+                {v.name}
+                <small>wants to join</small>
+              </span>
+              <button className="mini ok" onClick={() => p.onApprove(v.peerId)} aria-label={`Accept ${v.name}`} title="Accept">
+                <Check size={14} aria-hidden="true" />
+              </button>
+              <button className="mini no" onClick={() => p.onDeny(v.peerId)} aria-label={`Reject ${v.name}`} title="Reject">
+                <X size={14} aria-hidden="true" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      {watching.length === 0 ? (
+        <div className="empty-viewers">{p.live ? 'Waiting for viewers. Share the invite link.' : 'Viewers appear here once you go live.'}</div>
+      ) : (
+        <div className="viewer-list">
+          {watching.map((v) => (
+            <div className="viewer-row" key={v.peerId}>
+              <span className="who" title={v.name}>
+                {v.name}
+                <small className={v.parent || v.relayed ? 'relay' : 'ok'}>
+                  {v.parent ? `via ${names.get(v.parent) ?? 'viewer'}` : v.relayed ? 'through TURN' : 'direct'}
+                  {v.parent === null && v.rttMs !== null ? ` · ${v.rttMs} ms` : ''}
+                </small>
+              </span>
+              <button className="mini no" onClick={() => p.onDeny(v.peerId)} aria-label={`Remove ${v.name}`} title="Remove">
+                <X size={14} aria-hidden="true" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div style={{ flex: 1 }} />
+
+      {/* Room settings, collapsed by default */}
+      <div className="room-settings">
+        <button className="room-settings-head" aria-expanded={showSettings} onClick={() => setShowSettings(!showSettings)}>
+          <Settings2 size={14} aria-hidden="true" />
+          <span>
+            Room settings
+            <small>{summary}</small>
+          </span>
+          {showSettings ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
+        </button>
+        {showSettings && (
+          <div className="room-settings-body">
+            <label className="field">
+              Room name
+              <input className="input" value={s.roomName} maxLength={60} onChange={(e) => set('roomName', e.target.value)} />
+            </label>
+            <label className="field">
+              Password
+              <input
+                className="input"
+                type="password"
+                autoComplete="new-password"
+                value={s.password}
+                onChange={(e) => set('password', e.target.value)}
+                placeholder="None"
+              />
+            </label>
+            <Switch label="Approve who joins" checked={s.requireApproval} onChange={(v) => set('requireApproval', v)} />
+            <NumberRow label="Max viewers" hint="0 = no limit" value={s.maxViewers} onChange={(v) => set('maxViewers', v)} />
+            <NumberRow label="Served by your PC" hint="Beyond this, viewers relay to each other" value={s.maxDirect} onChange={(v) => set('maxDirect', v)} />
+          </div>
+        )}
+      </div>
+      <span className="note footer-note">Network: {p.networkLabel}</span>
     </aside>
   )
 }
