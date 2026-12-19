@@ -1,4 +1,4 @@
-import { Mic, Plus, Volume2, VolumeX, X } from 'lucide-react'
+import { Headphones, Mic, Plus, Volume2, VolumeX, X } from 'lucide-react'
 import { SectionTitle, Select, Switch } from './ui'
 
 export interface ChannelView {
@@ -19,6 +19,8 @@ interface Props {
   levels: Record<string, number>
   gains: Record<string, number>
   mutes: Record<string, boolean>
+  monitors: Record<string, boolean>
+  onMonitor: (id: string, on: boolean) => void
   onGain: (id: string, db: number) => void
   onMute: (id: string, muted: boolean) => void
   onDevice: (id: string, deviceId: string) => void
@@ -41,6 +43,7 @@ export function Mixer(p: Props): React.JSX.Element {
           const level = p.levels[ch.id] ?? -60
           const gain = p.gains[ch.id] ?? 0
           const muted = p.mutes[ch.id] ?? false
+          const monitoring = p.monitors[ch.id] ?? false
           return (
             <div className="channel" key={ch.id}>
               <div className="channel-head">
@@ -49,7 +52,16 @@ export function Mixer(p: Props): React.JSX.Element {
                   {ch.label}
                 </span>
                 <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                  <span className="db">{gain > 0 ? `+${gain}` : gain} dB</span>
+                  <button
+                    className={`icon-btn${monitoring ? ' listening' : ''}`}
+                    aria-label={monitoring ? `Stop listening to ${ch.label}` : `Listen to ${ch.label}`}
+                    title={monitoring ? 'Stop listening' : ch.icon === 'mic' ? 'Listen (use headphones to avoid feedback)' : 'Listen locally'}
+                    aria-pressed={monitoring}
+                    onClick={() => p.onMonitor(ch.id, !monitoring)}
+                    disabled={!ch.active}
+                  >
+                    <Headphones size={14} aria-hidden="true" />
+                  </button>
                   <button
                     className={`icon-btn${muted ? ' on' : ''}`}
                     aria-label={muted ? `Unmute ${ch.label}` : `Mute ${ch.label}`}
@@ -69,6 +81,7 @@ export function Mixer(p: Props): React.JSX.Element {
               <div className="meter" role="meter" aria-label={`${ch.label} level`} aria-valuemin={-60} aria-valuemax={0} aria-valuenow={Math.round(level)}>
                 <div className={meterClass(level)} style={{ width: `${muted || !ch.active ? 0 : ((level + 60) / 60) * 100}%` }} />
               </div>
+<div className="gain-row">
               <input
                 type="range"
                 min={-30}
@@ -79,6 +92,8 @@ export function Mixer(p: Props): React.JSX.Element {
                 onChange={(e) => p.onGain(ch.id, Number(e.target.value))}
                 disabled={!ch.active}
               />
+                <span className="db">{gain > 0 ? `+${gain}` : gain} dB</span>
+              </div>
               {ch.devices ? (
                 <Select
                   ariaLabel={`Device for ${ch.label}`}

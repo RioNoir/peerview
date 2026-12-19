@@ -60,7 +60,24 @@ function createWindow(): BrowserWindow {
   win.once('ready-to-show', () => win.show())
 
   // External links open in the system browser, never inside the app
-  win.webContents.setWindowOpenHandler(({ url }) => {
+  win.webContents.setWindowOpenHandler(({ url, frameName }) => {
+    // The only in-app window: the pop-out source preview, filled by the renderer
+    if (url === 'about:blank' && frameName === 'peerview-preview') {
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: {
+          width: 960,
+          height: 540,
+          minWidth: 320,
+          minHeight: 180,
+          title: 'Peerview preview',
+          backgroundColor: '#000000',
+          autoHideMenuBar: true,
+          icon: join(__dirname, '../../resources/icon.png'),
+          webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false }
+        }
+      }
+    }
     if (url.startsWith('https://')) void shell.openExternal(url)
     return { action: 'deny' }
   })

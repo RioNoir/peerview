@@ -7,9 +7,12 @@ interface Channel {
   source: MediaStreamAudioSourceNode
   gain: GainNode
   analyser: AnalyserNode
+  /** local listening: feeds this input to the speakers/headphones, never to viewers */
+  monitor: GainNode
   buffer: Float32Array<ArrayBuffer>
   muted: boolean
   gainDb: number
+  monitoring: boolean
 }
 
 export class AudioMixer {
@@ -30,16 +33,22 @@ export class AudioMixer {
     const analyser = this.ctx.createAnalyser()
     analyser.fftSize = 1024
     source.connect(gain)
+    const monitor = this.ctx.createGain()
+    monitor.gain.value = 0
     gain.connect(analyser)
     gain.connect(this.out)
+    gain.connect(monitor)
+    monitor.connect(this.ctx.destination)
     this.channels.set(id, {
       stream,
       source,
       gain,
       analyser,
+      monitor,
       buffer: new Float32Array(analyser.fftSize),
       muted: false,
-      gainDb: 0
+      gainDb: 0,
+      monitoring: false
     })
   }
 
@@ -48,6 +57,7 @@ export class AudioMixer {
     if (!ch) return
     ch.source.disconnect()
     ch.gain.disconnect()
+    ch.monitor.disconnect()
     this.channels.delete(id)
   }
 
@@ -67,6 +77,15 @@ export class AudioMixer {
     if (!ch) return
     ch.muted = muted
     this.applyGain(ch)
+  }
+
+  /** Plays an input locally so the streamer can hear it. */
+  setMonitor(id: string, on: boolean): void {
+    const ch = this.channels.get(id)
+    if (!ch) return
+    ch.monitoring = on
+    void this.ctx.resume()
+    ch.monitor.gain.setTargetAtTime(on ? 1 : 0, this.ctx.currentTime, 0.02)
   }
 
   /** Peak level in dBFS (-60 to 0). */

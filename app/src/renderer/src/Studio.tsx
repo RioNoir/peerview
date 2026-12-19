@@ -69,6 +69,7 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
   const [mics, setMics] = useState<MicInput[]>([{ id: 'mic-1', deviceId: '' }])
   const [gains, setGains] = useState<Record<string, number>>({})
   const [mutes, setMutes] = useState<Record<string, boolean>>({})
+  const [monitors, setMonitors] = useState<Record<string, boolean>>({})
   const [levels, setLevels] = useState<Record<string, number>>({})
   const [roomKeys, setRoomKeys] = useState(loadRoomKeys)
   const [hostUserId, setHostUserId] = useState<string | null>(null)
@@ -168,6 +169,7 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
     mixer.setInput('source', tracks.length ? new MediaStream(tracks) : null)
     mixer.setGainDb('source', gains['source'] ?? 0)
     mixer.setMuted('source', mutes['source'] ?? false)
+    mixer.setMonitor('source', monitors['source'] ?? false)
     // gains/mutes are applied by their handlers; here only on stream change
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stream])
@@ -204,12 +206,13 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
         mixer?.setInput(id, s)
         mixer?.setGainDb(id, gains[id] ?? 0)
         mixer?.setMuted(id, mutes[id] ?? false)
+        mixer?.setMonitor(id, monitors[id] ?? false)
         void refreshDevices()
       } catch (e) {
         setError(describeError(e))
       }
     },
-    [gains, mutes, refreshDevices]
+    [gains, mutes, monitors, refreshDevices]
   )
 
   const onGain = (id: string, db: number): void => {
@@ -219,6 +222,10 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
   const onMute = (id: string, muted: boolean): void => {
     setMutes((m) => ({ ...m, [id]: muted }))
     mixerRef.current?.setMuted(id, muted)
+  }
+  const onMonitor = (id: string, on: boolean): void => {
+    setMonitors((m) => ({ ...m, [id]: on }))
+    mixerRef.current?.setMonitor(id, on)
   }
   const addMic = (): void => setMics((list) => [...list, { id: `mic-${Date.now()}`, deviceId: '' }])
   const removeMic = (id: string): void => {
@@ -306,7 +313,9 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
           ? 'Requires macOS 14.2 or later.'
           : !sourceAudio
             ? 'Turned off: enable it from Change source.'
-            : kind === 'window'
+            : monitors['source']
+              ? 'Listening to system audio can cause an echo: it already plays on your speakers.'
+              : kind === 'window'
               ? 'Audio from the whole system is captured: single-app audio is coming later.'
               : stream && !sourceHasAudio
                 ? 'System audio is not available on this device.'
@@ -325,7 +334,7 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
       })
     })
     return list
-  }, [kind, sourceHasAudio, sourceAudio, systemAudio, stream, mics, devices.mics])
+  }, [kind, sourceHasAudio, sourceAudio, systemAudio, stream, mics, devices.mics, monitors])
 
   const trackSettings = stream?.getVideoTracks()[0]?.getSettings()
   const resolutionLabel = trackSettings?.width ? `${trackSettings.width}×${trackSettings.height}` : ''
@@ -390,6 +399,8 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
             levels={levels}
             gains={gains}
             mutes={mutes}
+            monitors={monitors}
+            onMonitor={onMonitor}
             onGain={onGain}
             onMute={onMute}
             onDevice={(id, d) => void setMicDevice(id, d)}

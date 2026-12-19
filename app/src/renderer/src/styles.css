@@ -237,3 +237,16 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .titlebar .btn { height: 30px; padding: 0 12px; font-size: 12.5px; border-radius: 7px; gap: 6px; }
 .titlebar .icon-btn { width: 30px; height: 30px; border-radius: 7px; }
 .titlebar .status-pill { height: 30px; box-sizing: border-box; }
+.icon-btn.listening { color: var(--accent); border-color: var(--accent-line); background: var(--accent-bg); }
+
+.section-title .icon-btn { width: 28px; height: 28px; border-radius: 6px; }
+.preview-wrap:fullscreen { border: none; border-radius: 0; background: #000; }
+.preview-wrap:fullscreen .preview-badge { display: none; }
+.channel-head { flex-wrap: nowrap; }
+.channel-name { flex: 1; overflow: hidden; }
+.channel-name > :last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.channel-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.channel-head > span:last-child { flex-shrink: 0; }
+.gain-row { display: flex; align-items: center; gap: 10px; }
+.gain-row input[type='range'] { flex: 1; }
+.gain-row .db { width: 44px; text-align: right; color: var(--muted); font-family: var(--mono); font-size: 11px; white-space: nowrap; }
