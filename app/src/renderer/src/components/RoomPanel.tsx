@@ -17,12 +17,13 @@ interface Props {
   onDeny: (peerId: string) => void
   uploadHint: string
   networkLabel: string
+  webBase: string
 }
 
 export function RoomPanel(p: Props): React.JSX.Element {
   const [linkType, setLinkType] = useState<'app' | 'web'>('app')
   const [copied, setCopied] = useState(false)
-  const link = p.invite ? (linkType === 'app' ? appLink(p.invite) : webLink(p.invite)) : 'Generazione del link…'
+  const link = p.invite ? (linkType === 'app' ? appLink(p.invite) : webLink(p.invite, p.webBase)) : 'Generazione del link…'
 
   const copy = async (): Promise<void> => {
     if (!p.invite) return
@@ -33,6 +34,7 @@ export function RoomPanel(p: Props): React.JSX.Element {
   const set = <K extends keyof HostRoomSettings>(k: K, v: HostRoomSettings[K]): void => p.onSettings({ ...p.settings, [k]: v })
 
   const watching = p.viewers.filter((v) => v.state === 'watching')
+  const names = new Map(p.viewers.map((v) => [v.peerId, v.name]))
   const pending = p.viewers.filter((v) => v.state === 'pending')
 
   return (
@@ -85,6 +87,20 @@ export function RoomPanel(p: Props): React.JSX.Element {
         />
       </label>
       <label className="field inline">
+        Serviti dal tuo PC
+        <input
+          className="input small"
+          type="number"
+          min={0}
+          value={p.settings.maxDirect}
+          onChange={(e) => set('maxDirect', Math.max(0, Number(e.target.value) || 0))}
+          aria-describedby="direct-hint"
+        />
+      </label>
+      <span className="note" id="direct-hint">
+        Oltre questo numero il flusso viene rilanciato da altri spettatori. 0 = tutti dal tuo PC.
+      </span>
+      <label className="field inline">
         Approva chi entra
         <input type="checkbox" checked={p.settings.requireApproval} onChange={(e) => set('requireApproval', e.target.checked)} />
       </label>
@@ -121,9 +137,9 @@ export function RoomPanel(p: Props): React.JSX.Element {
               <span className="who" title={v.name}>
                 {v.name}
               </span>
-              <span className={`meta${v.relayed ? ' relay' : ''}`}>
-                {v.relayed ? 'relay' : 'diretta'}
-                {v.rttMs !== null ? ` · ${v.rttMs} ms` : ''}
+              <span className={`meta${v.parent || v.relayed ? ' relay' : ''}`}>
+                {v.parent ? `via ${names.get(v.parent) ?? 'spettatore'}` : v.relayed ? 'TURN' : 'diretta'}
+                {v.parent === null && v.rttMs !== null ? ` · ${v.rttMs} ms` : ''}
               </span>
               <button className="mini no" onClick={() => p.onDeny(v.peerId)} aria-label={`Rimuovi ${v.name}`}>
                 ✕

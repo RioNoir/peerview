@@ -10,8 +10,8 @@ import { formatBitrate, loadVideoSettings, saveVideoSettings, type VideoSettings
 import { loadRoomKeys, newRoomKeys } from './lib/room'
 import { HostSession, type HostRoomSettings, type ViewerInfo } from './net/host'
 import { hostIdentity } from './net/identity'
-import { relayUrls, type NetworkConfig } from './net/config'
-import type { Invite } from './net/invite'
+import { relayUrls, webBase, type NetworkConfig } from './net/config'
+import { WEB_VIEWER_BASE, type Invite } from './net/invite'
 
 interface MicInput {
   id: string
@@ -35,7 +35,7 @@ interface StudioProps {
 const ROOM_SETTINGS_KEY = 'peerview.roomSettings'
 
 function loadRoomSettings(): HostRoomSettings {
-  const base: HostRoomSettings = { roomName: 'La mia diretta', maxViewers: 0, password: '', requireApproval: true }
+  const base: HostRoomSettings = { roomName: 'La mia diretta', maxViewers: 0, password: '', requireApproval: true, maxDirect: 4 }
   try {
     const raw = localStorage.getItem(ROOM_SETTINGS_KEY)
     // la password non viene mai salvata su disco
@@ -421,6 +421,7 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
           onDeny={(id) => void hostRef.current?.deny(id)}
           uploadHint={uploadHint}
           networkLabel={network.mode === 'cloud' ? 'Cloud (relay pubblici)' : 'Selfhosted'}
+          webBase={webBase(network, WEB_VIEWER_BASE)}
         />
       </div>
     </div>

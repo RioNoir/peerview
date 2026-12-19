@@ -1,5 +1,14 @@
 import { joinRoom, type MessageAction, type RequestAction, type Room } from 'trystero'
-import { ACTIONS, cleanName, type HelloMsg, type JoinRequest, type JoinResponse, type StatusMsg } from './protocol'
+import {
+  ACTIONS,
+  cleanName,
+  type HelloMsg,
+  type JoinRequest,
+  type JoinResponse,
+  type RelayMsg,
+  type RouteMsg,
+  type StatusMsg
+} from './protocol'
 import { checkProof, derivePasswordKey } from './proof'
 import { APP_ID, iceServers, relayUrls, type NetworkConfig } from './config'
 import { randomToken, type Invite } from './invite'
@@ -11,6 +20,8 @@ export interface HostRoomSettings {
   maxViewers: number
   password: string
   requireApproval: boolean
+  /** spettatori serviti direttamente dall'host; oltre, il flusso viene rilanciato da altri spettatori (0 = tutti diretti) */
+  maxDirect: number
 }
 
 export interface ViewerInfo {
@@ -23,6 +34,9 @@ export interface ViewerInfo {
   relayed: boolean | null
   /** kbps inviati a questo spettatore */
   kbps: number | null
+  /** da chi riceve il flusso: null = dall'host */
+  parent: string | null
+  relaySlots: number
 }
 
 type Listener = (viewers: ViewerInfo[]) => void
@@ -42,6 +56,8 @@ export class HostSession {
   private room: Room | null = null
   private hello!: MessageAction<HelloMsg>
   private status!: MessageAction<StatusMsg>
+  private route!: MessageAction<RouteMsg>
+  private relay!: MessageAction<RelayMsg>
   private join!: RequestAction<JoinRequest, JoinResponse>
   private viewers = new Map<string, ViewerInfo>()
   private listeners = new Set<Listener>()
@@ -75,6 +91,8 @@ export class HostSession {
     this.hello = room.makeAction<HelloMsg>(ACTIONS.hello)
     this.status = room.makeAction<StatusMsg>(ACTIONS.status)
     this.join = room.makeAction<JoinRequest, JoinResponse>(ACTIONS.join, { kind: 'request' })
+    this.route = room.makeAction<RouteMsg>(ACTIONS.route)
+    this.relay = room.makeAction<RelayMsg>(ACTIONS.relay)
 
     this.selfPeerId = (await room.getSelf()).peerId
 
@@ -82,6 +100,7 @@ export class HostSession {
       void this.hello.send(this.helloMsg(), { target: peerId })
     })
     room.onPeerLeave(({ peerId }) => {
+      this.detach(peerId)
       this.viewers.delete(peerId)
       this.lastBytes.delete(peerId)
       this.emit()
@@ -120,12 +139,11 @@ export class HostSession {
     v.state = 'watching'
     this.emit()
     await this.status.send({ status: 'accepted', reason: null }, { target: peerId })
-    await this.sendMedia(peerId)
+    await this.place(peerId)
   }
 
   async deny(peerId: string, reason: StatusMsg['reason'] = 'rejected'): Promise<void> {
-    const v = this.viewers.get(peerId)
-    if (v?.state === 'watching') this.room?.removeStream(this.stream, { target: peerId })
+    this.detach(peerId)
     this.viewers.delete(peerId)
     this.emit()
     await this.status.send({ status: 'denied', reason }, { target: peerId }).catch(() => undefined)
@@ -140,7 +158,10 @@ export class HostSession {
     const prev = this.stream
     this.stream = next
     if (!this.room) return
-    const watching = this.list().filter((v) => v.state === 'watching').map((v) => v.peerId)
+    // solo chi riceve direttamente dall'host: gli altri ricevono le nuove tracce a cascata
+    const watching = this.list()
+      .filter((v) => v.state === 'watching' && v.parent === null)
+      .map((v) => v.peerId)
     if (watching.length === 0) return
     for (const kind of ['video', 'audio'] as const) {
       const oldT = kind === 'video' ? prev.getVideoTracks()[0] : prev.getAudioTracks()[0]
@@ -152,7 +173,7 @@ export class HostSession {
 
   setVideoSettings(v: VideoSettings): void {
     this.video = v
-    for (const viewer of this.viewers.values()) if (viewer.state === 'watching') void this.applyEncoding(viewer.peerId)
+    for (const viewer of this.viewers.values()) if (viewer.state === 'watching' && viewer.parent === null) void this.applyEncoding(viewer.peerId)
   }
 
   async stop(): Promise<void> {
@@ -196,20 +217,88 @@ export class HostSession {
       state: this.settings.requireApproval ? 'pending' : 'watching',
       rttMs: null,
       relayed: null,
-      kbps: null
+      kbps: null,
+      parent: null,
+      relaySlots: Math.max(0, Math.min(4, Math.floor(Number(req.relaySlots) || 0)))
     }
     this.viewers.set(peerId, viewer)
     this.emit()
     if (viewer.state === 'pending') return { status: 'pending', reason: null }
     // il flusso parte subito dopo la risposta
-    setTimeout(() => void this.sendMedia(peerId), 0)
+    setTimeout(() => void this.place(peerId), 0)
     return { status: 'accepted', reason: null }
   }
 
-  private async sendMedia(peerId: string): Promise<void> {
-    if (!this.room) return
-    await this.room.addStream(this.stream, { target: peerId })
-    await this.applyEncoding(peerId)
+  /**
+   * Decide da chi riceverà il flusso un nuovo spettatore: dall'host finché ci sono
+   * posti diretti, altrimenti dallo spettatore meno profondo nell'albero con un posto libero.
+   */
+  private async place(peerId: string): Promise<void> {
+    const v = this.viewers.get(peerId)
+    if (!v || v.state !== 'watching' || !this.room) return
+    const watching = this.list().filter((x) => x.state === 'watching' && x.peerId !== peerId)
+    const direct = watching.filter((x) => x.parent === null).length
+    const parent = this.settings.maxDirect > 0 && direct >= this.settings.maxDirect ? this.findParent(peerId) : null
+
+    v.parent = parent
+    this.emit()
+    await this.route.send({ parent }, { target: peerId })
+    if (parent) {
+      await this.relay.send({ child: peerId, add: true }, { target: parent })
+    } else {
+      await this.room.addStream(this.stream, { target: peerId })
+      await this.applyEncoding(peerId)
+    }
+  }
+
+  private childrenOf(peerId: string): ViewerInfo[] {
+    return this.list().filter((x) => x.parent === peerId)
+  }
+
+  private depth(peerId: string): number {
+    let d = 0
+    let cur = this.viewers.get(peerId)
+    while (cur?.parent && d < 50) {
+      cur = this.viewers.get(cur.parent)
+      d++
+    }
+    return d
+  }
+
+  private isDescendant(peerId: string, ancestor: string): boolean {
+    let cur = this.viewers.get(peerId)
+    for (let i = 0; cur?.parent && i < 50; i++) {
+      if (cur.parent === ancestor) return true
+      cur = this.viewers.get(cur.parent)
+    }
+    return false
+  }
+
+  private findParent(forPeer: string): string | null {
+    const candidates = this.list()
+      .filter(
+        (x) =>
+          x.state === 'watching' &&
+          x.peerId !== forPeer &&
+          x.relaySlots > this.childrenOf(x.peerId).length &&
+          !this.isDescendant(x.peerId, forPeer)
+      )
+      .sort((a, b) => this.depth(a.peerId) - this.depth(b.peerId))
+    // nessun posto libero tra gli spettatori: lo serve l'host
+    return candidates[0]?.peerId ?? null
+  }
+
+  /** Toglie uno spettatore dall'albero e ricolloca chi riceveva da lui. */
+  private detach(peerId: string): void {
+    const v = this.viewers.get(peerId)
+    if (!v || v.state !== 'watching') return
+    if (v.parent === null) this.room?.removeStream(this.stream, { target: peerId })
+    else void this.relay.send({ child: peerId, add: false }, { target: v.parent }).catch(() => undefined)
+    v.state = 'pending'
+    for (const child of this.childrenOf(peerId)) {
+      child.parent = null
+      void this.place(child.peerId)
+    }
   }
 
   private videoSender(peerId: string): RTCRtpSender | null {

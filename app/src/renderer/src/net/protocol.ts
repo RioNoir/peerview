@@ -10,9 +10,24 @@ export interface HelloMsg {
 }
 
 export interface JoinRequest {
-  [key: string]: string | null
+  [key: string]: string | number | null
   name: string
   proof: string | null
+  /** quanti altri spettatori può rilanciare questo spettatore (0 = nessuno) */
+  relaySlots: number
+}
+
+/** host → spettatore: da chi ricevere il flusso (null = direttamente dall'host) */
+export interface RouteMsg {
+  [key: string]: string | null
+  parent: string | null
+}
+
+/** host → spettatore: inizia o smetti di rilanciare il flusso a un altro spettatore */
+export interface RelayMsg {
+  [key: string]: string | boolean
+  child: string
+  add: boolean
 }
 
 export type JoinStatus = 'accepted' | 'pending' | 'denied'
@@ -34,8 +49,12 @@ export interface StatusMsg {
 export const ACTIONS = {
   hello: 'pv-hello',
   join: 'pv-join',
-  status: 'pv-status'
-} as const
+  status: 'pv-status',
+  route: 'pv-route',
+  relay: 'pv-relay'
+}
+
+export const DEFAULT_RELAY_SLOTS = 2 as const
 
 export const MAX_NAME = 40
 

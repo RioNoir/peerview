@@ -37,6 +37,17 @@ export function relayUrls(c: NetworkConfig): string[] | undefined {
   return c.mode === 'selfhosted' && c.relayUrl ? [c.relayUrl] : undefined
 }
 
+/** Pagina web per gli spettatori: quella del pacchetto self-hosted (stesso dominio del relay) o GitHub Pages. */
+export function webBase(c: NetworkConfig, fallback: string): string {
+  if (c.mode !== 'selfhosted' || !c.relayUrl) return fallback
+  try {
+    const u = new URL(c.relayUrl)
+    return `${u.protocol === 'ws:' ? 'http:' : 'https:'}//${u.host}`
+  } catch {
+    return fallback
+  }
+}
+
 export function iceServers(c: NetworkConfig): RTCIceServer[] {
   const servers = [...PUBLIC_STUN]
   if (c.mode === 'selfhosted' && c.turnUrl) {

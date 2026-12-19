@@ -1,5 +1,15 @@
 import { createUserIdentity, joinRoom, type MessageAction, type RequestAction, type Room } from 'trystero'
-import { ACTIONS, type DenyReason, type HelloMsg, type JoinRequest, type JoinResponse, type StatusMsg } from './protocol'
+import {
+  ACTIONS,
+  DEFAULT_RELAY_SLOTS,
+  type DenyReason,
+  type HelloMsg,
+  type JoinRequest,
+  type JoinResponse,
+  type RelayMsg,
+  type RouteMsg,
+  type StatusMsg
+} from './protocol'
 import { derivePasswordKey, makeProof } from './proof'
 import { APP_ID, PUBLIC_STUN } from './config'
 import type { Invite } from './invite'
@@ -39,6 +49,12 @@ export class ViewerSession {
   private password: string | null = null
   private joining = false
   private stopped = false
+  /** peer da cui accettare il flusso: l'host o lo spettatore indicato dall'host */
+  private source: string | null = null
+  private streams = new Map<string, MediaStream>()
+  private current: MediaStream | null = null
+  /** spettatori a cui rilanciamo il flusso */
+  private children = new Set<string>()
 
   onState: (s: ViewerState) => void = () => undefined
   onStream: (s: MediaStream | null) => void = () => undefined
@@ -80,13 +96,38 @@ export class ViewerSession {
       if (msg.status === 'accepted') this.set({ kind: 'watching', roomName: this.roomName() })
       else this.end(msg.reason ?? 'ended')
     })
-    room.onPeerStream((stream, ctx) => {
+    const route: MessageAction<RouteMsg> = room.makeAction<RouteMsg>(ACTIONS.route)
+    const relay: MessageAction<RelayMsg> = room.makeAction<RelayMsg>(ACTIONS.relay)
+
+    // L'host decide da chi ricevere: direttamente da lui o da un altro spettatore
+    route.onMessage((msg, ctx) => {
       if (ctx.userId !== this.invite.h) return
-      this.onStream(stream)
-      if (this.state.kind !== 'watching') this.set({ kind: 'watching', roomName: this.roomName() })
+      this.source = msg.parent ?? ctx.peerId
+      const ready = this.streams.get(this.source)
+      if (ready) this.setCurrent(ready)
+    })
+    // L'host ci chiede di rilanciare il flusso a un altro spettatore
+    relay.onMessage((msg, ctx) => {
+      if (ctx.userId !== this.invite.h || typeof msg.child !== 'string') return
+      if (msg.add) {
+        this.children.add(msg.child)
+        if (this.current) void this.room?.addStream(this.current, { target: msg.child })
+      } else if (this.children.delete(msg.child) && this.current) {
+        this.room?.removeStream(this.current, { target: msg.child })
+      }
+    })
+
+    room.onPeerStream((stream, ctx) => {
+      this.streams.set(ctx.peerId, stream)
+      // prima dell'istruzione di instradamento si accetta solo l'host
+      const expected = this.source ?? this.hostPeerId
+      if (ctx.peerId === expected && (this.source !== null || ctx.userId === this.invite.h)) this.setCurrent(stream)
     })
     room.onPeerLeave(({ peerId }) => {
+      this.streams.delete(peerId)
+      this.children.delete(peerId)
       if (peerId === this.hostPeerId) this.end('host-left')
+      // se cade chi ci rilanciava il flusso, l'host ci ricollega a qualcun altro
     })
 
     this.timeout = setTimeout(() => {
@@ -107,6 +148,19 @@ export class ViewerSession {
     this.room = null
   }
 
+  /** Nuovo flusso in arrivo: lo mostra e lo passa a chi riceve da noi. */
+  private setCurrent(stream: MediaStream): void {
+    if (stream === this.current) return
+    const prev = this.current
+    this.current = stream
+    this.onStream(stream)
+    if (this.state.kind !== 'watching') this.set({ kind: 'watching', roomName: this.roomName() })
+    for (const child of this.children) {
+      if (prev) this.room?.removeStream(prev, { target: child })
+      void this.room?.addStream(stream, { target: child })
+    }
+  }
+
   private roomName(): string {
     return this.hello?.roomName || 'Diretta'
   }
@@ -125,7 +179,10 @@ export class ViewerSession {
         const self = await this.room.getSelf()
         proof = await makeProof(key, this.hostPeerId, self.peerId)
       }
-      const res = await this.join.request({ name: this.name, proof }, { target: this.hostPeerId, timeoutMs: 15_000 })
+      const res = await this.join.request(
+        { name: this.name, proof, relaySlots: DEFAULT_RELAY_SLOTS },
+        { target: this.hostPeerId, timeoutMs: 15_000 }
+      )
       if (res.status === 'accepted') this.set({ kind: 'watching', roomName: this.roomName() })
       else if (res.status === 'pending') this.set({ kind: 'waiting', roomName: this.roomName() })
       else if (res.reason === 'password') {
