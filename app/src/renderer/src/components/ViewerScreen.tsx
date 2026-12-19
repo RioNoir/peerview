@@ -3,6 +3,8 @@ import { ViewerSession, describeEnd, type ViewerState } from '../net/viewer'
 import type { Invite } from '../net/invite'
 import { ArrowLeft, Clock, Loader2, Lock, LogIn, LogOut, Maximize, Minimize, Volume1, Volume2, VolumeX } from 'lucide-react'
 import { BrandMark } from './Brand'
+import { Select } from './ui'
+import { QUALITY_OPTIONS, type ViewerQuality } from '../net/quality'
 
 interface Props {
   invite: Invite
@@ -15,6 +17,7 @@ export function ViewerScreen({ invite, name, onLeave }: Props): React.JSX.Elemen
   const [stream, setStream] = useState<MediaStream | null>(null)
   const [volume, setVolume] = useState(1)
   const [muted, setMuted] = useState(false)
+  const [quality, setQuality] = useState<ViewerQuality>(() => (localStorage.getItem('peerview.quality') as ViewerQuality) || 'auto')
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [password, setPassword] = useState('')
   const [info, setInfo] = useState('')
@@ -28,6 +31,8 @@ export function ViewerScreen({ invite, name, onLeave }: Props): React.JSX.Elemen
     s.onStream = setStream
     sessionRef.current = s
     void s.start()
+    const saved = localStorage.getItem('peerview.quality') as ViewerQuality | null
+    if (saved && saved !== 'auto') s.setQuality(saved)
     return () => void s.leave()
   }, [invite, name])
 
@@ -75,6 +80,18 @@ export function ViewerScreen({ invite, name, onLeave }: Props): React.JSX.Elemen
         )}
         {info && <span className="tag">{info}</span>}
         <span className="spacer" />
+        <div className="quality" title="Lower the quality to save bandwidth. You can't go above what the host sends.">
+          <Select
+            ariaLabel="Quality"
+            value={quality}
+            options={QUALITY_OPTIONS}
+            onChange={(q) => {
+              setQuality(q)
+              localStorage.setItem('peerview.quality', q)
+              sessionRef.current?.setQuality(q)
+            }}
+          />
+        </div>
         <div className="volume">
           <button className="icon-btn" onClick={() => setMuted(!muted)} aria-label={muted ? 'Unmute' : 'Mute'} title={muted ? 'Unmute' : 'Mute'}>
             <VolumeIcon size={16} />

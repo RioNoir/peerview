@@ -51,7 +51,14 @@ export const ACTIONS = {
   join: 'pv-join',
   status: 'pv-status',
   route: 'pv-route',
-  relay: 'pv-relay'
+  relay: 'pv-relay',
+  quality: 'pv-quality'
+}
+
+/** viewer → its sender (host or relaying viewer) and host: preferred quality */
+export interface QualityMsg {
+  [key: string]: string
+  quality: string
 }
 
 export const DEFAULT_RELAY_SLOTS = 2 as const

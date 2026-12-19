@@ -6,9 +6,11 @@ import {
   type JoinRequest,
   type JoinResponse,
   type RelayMsg,
+  type QualityMsg,
   type RouteMsg,
   type StatusMsg
 } from './protocol'
+import { applyQuality, isQuality, type ViewerQuality } from './quality'
 import { checkProof, derivePasswordKey } from './proof'
 import { APP_ID, iceServers, relayUrls, type NetworkConfig } from './config'
 import { randomToken, type Invite } from './invite'
@@ -37,6 +39,8 @@ export interface ViewerInfo {
   /** who this viewer receives the stream from: null = the host */
   parent: string | null
   relaySlots: number
+  /** quality the viewer asked for */
+  quality: ViewerQuality
 }
 
 type Listener = (viewers: ViewerInfo[]) => void
@@ -58,6 +62,7 @@ export class HostSession {
   private status!: MessageAction<StatusMsg>
   private route!: MessageAction<RouteMsg>
   private relay!: MessageAction<RelayMsg>
+  private quality!: MessageAction<QualityMsg>
   private join!: RequestAction<JoinRequest, JoinResponse>
   private viewers = new Map<string, ViewerInfo>()
   private listeners = new Set<Listener>()
@@ -93,6 +98,14 @@ export class HostSession {
     this.join = room.makeAction<JoinRequest, JoinResponse>(ACTIONS.join, { kind: 'request' })
     this.route = room.makeAction<RouteMsg>(ACTIONS.route)
     this.relay = room.makeAction<RelayMsg>(ACTIONS.relay)
+    this.quality = room.makeAction<QualityMsg>(ACTIONS.quality)
+    this.quality.onMessage((msg, ctx) => {
+      const v = this.viewers.get(ctx.peerId)
+      if (!v || !isQuality(msg.quality)) return
+      v.quality = msg.quality
+      this.emit()
+      if (v.state === 'watching' && v.parent === null) void this.applyEncoding(v.peerId)
+    })
 
     this.selfPeerId = (await room.getSelf()).peerId
 
@@ -219,6 +232,7 @@ export class HostSession {
       relayed: null,
       kbps: null,
       parent: null,
+      quality: 'auto',
       relaySlots: Math.max(0, Math.min(4, Math.floor(Number(req.relaySlots) || 0)))
     }
     this.viewers.set(peerId, viewer)
@@ -316,8 +330,9 @@ export class HostSession {
       return
     }
     const enc = params.encodings[0]
-    enc.maxBitrate = this.video.bitrate * 1000
     enc.maxFramerate = this.video.fps
+    const sourceHeight = this.stream.getVideoTracks()[0]?.getSettings().height ?? 1080
+    applyQuality(enc, this.viewers.get(peerId)?.quality ?? 'auto', sourceHeight, this.video.bitrate)
     const wanted = params.codecs?.find((c) => c.mimeType.toLowerCase() === CODEC_MIME[this.video.codec].toLowerCase())
     if (wanted) (enc as RTCRtpEncodingParameters & { codec?: RTCRtpCodec }).codec = wanted
     ;(params as RTCRtpSendParameters & { degradationPreference?: string }).degradationPreference =

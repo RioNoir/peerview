@@ -3,6 +3,7 @@ import { Check, ChevronDown, ChevronRight, Copy, Radio, RefreshCw, Settings2, Sq
 import { appLink, webLink, type Invite } from '../net/invite'
 import type { HostRoomSettings, ViewerInfo } from '../net/host'
 import { SectionTitle, Switch } from './ui'
+import { qualityLabel } from '../net/quality'
 
 interface Props {
   invite: Invite | null
@@ -167,6 +168,7 @@ export function RoomPanel(p: Props): React.JSX.Element {
                 <small className={v.parent || v.relayed ? 'relay' : 'ok'}>
                   {v.parent ? `via ${names.get(v.parent) ?? 'viewer'}` : v.relayed ? 'through TURN' : 'direct'}
                   {v.parent === null && v.rttMs !== null ? ` · ${v.rttMs} ms` : ''}
+                  {v.quality !== 'auto' ? ` · ${qualityLabel(v.quality)}` : ''}
                 </small>
               </span>
               <button className="mini no" onClick={() => p.onDeny(v.peerId)} aria-label={`Remove ${v.name}`} title="Remove">

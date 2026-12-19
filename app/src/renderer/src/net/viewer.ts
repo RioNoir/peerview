@@ -7,9 +7,11 @@ import {
   type JoinRequest,
   type JoinResponse,
   type RelayMsg,
+  type QualityMsg,
   type RouteMsg,
   type StatusMsg
 } from './protocol'
+import { applySenderQuality, isQuality, type ViewerQuality } from './quality'
 import { derivePasswordKey, makeProof } from './proof'
 import { APP_ID, PUBLIC_STUN } from './config'
 import type { Invite } from './invite'
@@ -55,6 +57,10 @@ export class ViewerSession {
   private current: MediaStream | null = null
   /** viewers we relay the stream to */
   private children = new Set<string>()
+  private quality: ViewerQuality = 'auto'
+  private qualityAction: MessageAction<QualityMsg> | null = null
+  /** quality each of our children asked for */
+  private childQuality = new Map<string, ViewerQuality>()
 
   onState: (s: ViewerState) => void = () => undefined
   onStream: (s: MediaStream | null) => void = () => undefined
@@ -96,6 +102,14 @@ export class ViewerSession {
       if (msg.status === 'accepted') this.set({ kind: 'watching', roomName: this.roomName() })
       else this.end(msg.reason ?? 'ended')
     })
+    const quality: MessageAction<QualityMsg> = room.makeAction<QualityMsg>(ACTIONS.quality)
+    this.qualityAction = quality
+    // A viewer we relay to asked for a different quality: apply it on our connection to them
+    quality.onMessage((msg, ctx) => {
+      if (!this.children.has(ctx.peerId) || !isQuality(msg.quality)) return
+      this.childQuality.set(ctx.peerId, msg.quality)
+      this.applyChildQuality(ctx.peerId)
+    })
     const route: MessageAction<RouteMsg> = room.makeAction<RouteMsg>(ACTIONS.route)
     const relay: MessageAction<RelayMsg> = room.makeAction<RelayMsg>(ACTIONS.relay)
 
@@ -105,13 +119,14 @@ export class ViewerSession {
       this.source = msg.parent ?? ctx.peerId
       const ready = this.streams.get(this.source)
       if (ready) this.setCurrent(ready)
+      if (this.quality !== 'auto') this.sendQuality()
     })
     // The host asks us to relay the stream to another viewer
     relay.onMessage((msg, ctx) => {
       if (ctx.userId !== this.invite.h || typeof msg.child !== 'string') return
       if (msg.add) {
         this.children.add(msg.child)
-        if (this.current) void this.room?.addStream(this.current, { target: msg.child })
+        if (this.current) void this.room?.addStream(this.current, { target: msg.child }).then(() => this.applyChildQuality(msg.child))
       } else if (this.children.delete(msg.child) && this.current) {
         this.room?.removeStream(this.current, { target: msg.child })
       }
@@ -133,6 +148,25 @@ export class ViewerSession {
     this.timeout = setTimeout(() => {
       if (!this.hostPeerId) this.end('not-found')
     }, 30_000)
+  }
+
+  /** Asks our sender (host or relaying viewer) for a different quality; the host is told too. */
+  setQuality(q: ViewerQuality): void {
+    this.quality = q
+    this.sendQuality()
+  }
+
+  private sendQuality(): void {
+    if (!this.qualityAction) return
+    const targets = [...new Set([this.source, this.hostPeerId].filter((x): x is string => Boolean(x)))]
+    if (targets.length) void this.qualityAction.send({ quality: this.quality }, { target: targets }).catch(() => undefined)
+  }
+
+  private applyChildQuality(child: string): void {
+    const q = this.childQuality.get(child)
+    if (!q || !this.room) return
+    const height = this.current?.getVideoTracks()[0]?.getSettings().height ?? 1080
+    void applySenderQuality(this.room.getPeers()[child]?.connection, q, height)
   }
 
   submitPassword(pw: string): void {
@@ -157,7 +191,7 @@ export class ViewerSession {
     if (this.state.kind !== 'watching') this.set({ kind: 'watching', roomName: this.roomName() })
     for (const child of this.children) {
       if (prev) this.room?.removeStream(prev, { target: child })
-      void this.room?.addStream(stream, { target: child })
+      void this.room?.addStream(stream, { target: child }).then(() => this.applyChildQuality(child))
     }
   }
 

@@ -1,7 +1,7 @@
 {
   "name": "peerview",
   "productName": "Peerview",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Peer-to-peer streaming of screens, windows and webcams over WebRTC",
   "main": "./out/main/index.js",
   "author": {
