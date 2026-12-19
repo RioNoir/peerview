@@ -100,7 +100,6 @@ export function Preview({ stream, loading, error }: Props): React.JSX.Element {
             )}
           </div>
         )}
-        {stream && <div className="preview-badge">Local source, not the re-streamed feed</div>}
       </div>
     </>
   )
