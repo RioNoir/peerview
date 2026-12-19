@@ -2,7 +2,7 @@
 
 | File | Uso |
 | --- | --- |
-| `mark.svg` | Simbolo (P in onda) su fondo scuro |
+| `mark.svg` | Simbolo (play di nodi) su fondo scuro |
 | `icon.svg` | Icona dell'app, sorgente per tutte le icone degli eseguibili |
 | `wordmark.svg` | Simbolo + nome |
 
