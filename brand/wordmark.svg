@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 64" fill="none">
+  <g stroke="#FFC53D" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M14 54V12H27a11 11 0 0 1 0 22H14" stroke-width="7"/>
+    <path d="M45 22a11 11 0 0 1 0 20" stroke-width="4.5" opacity="0.75"/>
+    <path d="M52 15a20 20 0 0 1 0 34" stroke-width="4.5" opacity="0.45"/>
+  </g>
+  <text x="76" y="45" fill="#F2F4F7" font-family="Space Grotesk, Inter, sans-serif" font-size="40" font-weight="700" letter-spacing="-1">peerview</text>
+</svg>

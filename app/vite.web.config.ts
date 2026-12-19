@@ -13,7 +13,9 @@ export default defineConfig({
       '@shared': resolve(__dirname, 'src/shared'),
       react: resolve(__dirname, 'node_modules/react'),
       'react-dom': resolve(__dirname, 'node_modules/react-dom'),
-      trystero: resolve(__dirname, 'node_modules/trystero')
+      trystero: resolve(__dirname, 'node_modules/trystero'),
+      '@fontsource-variable/inter': resolve(__dirname, 'node_modules/@fontsource-variable/inter'),
+      '@fontsource/space-grotesk': resolve(__dirname, 'node_modules/@fontsource/space-grotesk')
     },
     dedupe: ['react', 'react-dom']
   },

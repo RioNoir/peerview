@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ViewerSession, describeEnd, type ViewerState } from '../net/viewer'
 import type { Invite } from '../net/invite'
+import { BrandMark } from './Brand'
 
 interface Props {
   invite: Invite
@@ -47,6 +48,7 @@ export function ViewerScreen({ invite, name, onLeave }: Props): React.JSX.Elemen
   return (
     <div className="viewer">
       <div className={`viewer-bar${'peerview' in window && navigator.userAgent.includes('Mac OS') ? ' mac' : ''}`}>
+        <BrandMark size={20} />
         <strong>{title}</strong>
         {state.kind === 'watching' && (
           <span className="status-pill live">

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, desktopCapturer, ipcMain, session, shell, systemPreferences } from 'electron'
+import { app, BrowserWindow, nativeImage, desktopCapturer, ipcMain, session, shell, systemPreferences } from 'electron'
 import { join } from 'node:path'
 import { release } from 'node:os'
 import type { DesktopSource, PermissionsStatus, PermissionState, SystemInfo } from '@shared/types'
@@ -49,6 +49,7 @@ function createWindow(): BrowserWindow {
     title: 'Peerview',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     autoHideMenuBar: true,
+    icon: join(__dirname, '../../resources/icon.png'),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -192,6 +193,10 @@ if (!app.requestSingleInstanceLock()) {
   })
 
   app.whenReady().then(() => {
+    // In sviluppo il Dock mostrerebbe l'icona di Electron
+    if (process.platform === 'darwin' && !app.isPackaged) {
+      app.dock?.setIcon(nativeImage.createFromPath(join(__dirname, '../../resources/icon.png')))
+    }
     registerCaptureHandler()
     registerIpc()
     createWindow()

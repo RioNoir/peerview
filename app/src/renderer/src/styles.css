@@ -7,9 +7,10 @@
   --text: #e6e8eb;
   --text-2: #c4cad2;
   --muted: #9aa3ae;
-  --accent: #4f8cff;
-  --accent-bg: #16213a;
-  --accent-line: #2e5bba;
+  --accent: #ffc53d;
+  --on-accent: #14120c;
+  --accent-bg: #2b2410;
+  --accent-line: #8a6a1e;
   --ok: #3fb37f;
   --warn: #e3a34b;
   --live: #ff5a5f;
@@ -21,7 +22,7 @@ html, body, #root { height: 100%; margin: 0; }
 body {
   background: var(--bg);
   color: var(--text);
-  font: 13px/1.4 Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font: 13px/1.4 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
   -webkit-font-smoothing: antialiased;
   user-select: none;
 }
@@ -40,6 +41,8 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 }
 .titlebar.mac { padding-left: 84px; }
 .titlebar strong { font-size: 14px; }
+.brand { display: flex; align-items: center; gap: 8px; }
+.brand .wordmark { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 17px; letter-spacing: -0.3px; color: #f2f4f7; }
 .titlebar .room-name { color: var(--muted); }
 .titlebar .spacer { flex: 1; }
 .titlebar button, .titlebar select, .titlebar input { -webkit-app-region: no-drag; }
@@ -114,9 +117,9 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .link-box { padding: 10px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); font-family: var(--mono); font-size: 11px; color: var(--text-2); word-break: break-all; user-select: text; }
 .row { display: flex; gap: 8px; }
 .btn { padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--panel); color: var(--text); }
-.btn.primary { flex: 1; border: none; background: var(--accent); color: #0b1220; font-weight: 600; }
+.btn.primary { flex: 1; border: none; background: var(--accent); color: var(--on-accent); font-weight: 600; }
 .btn.danger { border-color: #5a2124; background: #2a1214; color: #ff8a8c; font-weight: 600; }
-.btn.go { border: none; background: var(--accent); color: #0b1220; font-weight: 600; padding: 12px; }
+.btn.go { border: none; background: var(--accent); color: var(--on-accent); font-weight: 600; padding: 12px; }
 .stats { white-space: pre-line; font-family: var(--mono); font-size: 11px; color: var(--muted); line-height: 1.6; }
 .banner { margin: 12px 16px 0; padding: 10px 14px; border-radius: 8px; background: #2a2112; border: 1px solid #5a4520; color: #f1cf8f; display: flex; align-items: center; gap: 12px; }
 .banner .spacer { flex: 1; }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { DesktopSource, PermissionsStatus, SourceKind, SystemInfo } from '@shared/types'
 import { SourcePanel } from './components/SourcePanel'
+import { Brand } from './components/Brand'
 import { Preview } from './components/Preview'
 import { Mixer, type ChannelView } from './components/Mixer'
 import { RoomPanel } from './components/RoomPanel'
@@ -346,7 +347,7 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
   return (
     <div className="app">
       <header className={`titlebar${sys?.platform === 'darwin' ? ' mac' : ''}`}>
-        <strong>Peerview</strong>
+        <Brand />
         <span className="room-name">{roomSettings.roomName}</span>
         <span className="spacer" />
         {live ? (

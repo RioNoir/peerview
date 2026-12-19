@@ -1,7 +1,10 @@
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ViewerScreen } from '@renderer/components/ViewerScreen'
+import { Brand } from '@renderer/components/Brand'
 import { parseInvite, type Invite } from '@renderer/net/invite'
+import '@fontsource-variable/inter'
+import '@fontsource/space-grotesk/700.css'
 import '@renderer/styles.css'
 import './web.css'
 
@@ -28,7 +31,7 @@ function WebViewer(): React.JSX.Element {
   return (
     <main className="web-landing">
       <div className="modal">
-        <h2>Peerview</h2>
+        <Brand size={28} />
         {invite ? (
           <form
             className="web-form"

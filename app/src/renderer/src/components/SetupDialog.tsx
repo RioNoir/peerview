@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { NetworkConfig, NetworkMode } from '../net/config'
+import { Brand } from './Brand'
 
 interface Props {
   initial: NetworkConfig | null
@@ -30,6 +31,7 @@ export function SetupDialog({ initial, onSave, onCancel }: Props): React.JSX.Ele
   return (
     <div className="modal-backdrop">
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="setup-title">
+        {!initial && <Brand size={28} />}
         <h2 id="setup-title">Come vuoi collegarti?</h2>
         <p className="note">Puoi cambiare questa scelta in qualsiasi momento dalle impostazioni.</p>
         <div className="mode-grid" role="radiogroup" aria-label="Modalità di rete">
