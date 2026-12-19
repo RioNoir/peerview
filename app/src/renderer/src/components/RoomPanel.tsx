@@ -99,6 +99,40 @@ export function RoomPanel(p: Props): React.JSX.Element {
         </button>
       </div>
 
+      {/* Room settings, collapsed by default */}
+      <div className="room-settings">
+        <button className="room-settings-head" aria-expanded={showSettings} onClick={() => setShowSettings(!showSettings)}>
+          <Settings2 size={14} aria-hidden="true" />
+          <span>
+            Room settings
+            <small>{summary}</small>
+          </span>
+          {showSettings ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
+        </button>
+        {showSettings && (
+          <div className="room-settings-body">
+            <label className="field">
+              Room name
+              <input className="input" value={s.roomName} maxLength={60} onChange={(e) => set('roomName', e.target.value)} />
+            </label>
+            <label className="field">
+              Password
+              <input
+                className="input"
+                type="password"
+                autoComplete="new-password"
+                value={s.password}
+                onChange={(e) => set('password', e.target.value)}
+                placeholder="None"
+              />
+            </label>
+            <Switch label="Approve who joins" checked={s.requireApproval} onChange={(v) => set('requireApproval', v)} />
+            <NumberRow label="Max viewers" hint="0 = no limit" value={s.maxViewers} onChange={(v) => set('maxViewers', v)} />
+            <NumberRow label="Served by your PC" hint="Beyond this, viewers relay to each other" value={s.maxDirect} onChange={(v) => set('maxDirect', v)} />
+          </div>
+        )}
+      </div>
+
       {/* Viewers */}
       <SectionTitle icon={Users}>
         Viewers · {watching.length}
@@ -144,40 +178,6 @@ export function RoomPanel(p: Props): React.JSX.Element {
       )}
 
       <div style={{ flex: 1 }} />
-
-      {/* Room settings, collapsed by default */}
-      <div className="room-settings">
-        <button className="room-settings-head" aria-expanded={showSettings} onClick={() => setShowSettings(!showSettings)}>
-          <Settings2 size={14} aria-hidden="true" />
-          <span>
-            Room settings
-            <small>{summary}</small>
-          </span>
-          {showSettings ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
-        </button>
-        {showSettings && (
-          <div className="room-settings-body">
-            <label className="field">
-              Room name
-              <input className="input" value={s.roomName} maxLength={60} onChange={(e) => set('roomName', e.target.value)} />
-            </label>
-            <label className="field">
-              Password
-              <input
-                className="input"
-                type="password"
-                autoComplete="new-password"
-                value={s.password}
-                onChange={(e) => set('password', e.target.value)}
-                placeholder="None"
-              />
-            </label>
-            <Switch label="Approve who joins" checked={s.requireApproval} onChange={(v) => set('requireApproval', v)} />
-            <NumberRow label="Max viewers" hint="0 = no limit" value={s.maxViewers} onChange={(v) => set('maxViewers', v)} />
-            <NumberRow label="Served by your PC" hint="Beyond this, viewers relay to each other" value={s.maxDirect} onChange={(v) => set('maxDirect', v)} />
-          </div>
-        )}
-      </div>
       <span className="note footer-note">Network: {p.networkLabel}</span>
     </aside>
   )
