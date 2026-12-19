@@ -275,3 +275,6 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .room-settings-head small { font-weight: 400; font-size: 11px; color: var(--muted); }
 .room-settings-body { display: flex; flex-direction: column; gap: 12px; padding: 4px 12px 12px; border-top: 1px solid var(--line); padding-top: 12px; }
 .footer-note { font-size: 11px; }
+.invite-row { flex-direction: column; gap: 8px; }
+.invite-row .invite-link { flex: none; width: 100%; box-sizing: border-box; }
+.btn.invite-copy { width: 100%; }

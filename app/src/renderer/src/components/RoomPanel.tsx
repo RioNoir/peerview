@@ -90,7 +90,7 @@ export function RoomPanel(p: Props): React.JSX.Element {
           <input className="input invite-link" readOnly value={link || 'Generating…'} aria-label="Invite link" onFocus={(e) => e.target.select()} />
           <button className="btn primary invite-copy" onClick={() => void copy()} disabled={!link} aria-label="Copy link">
             {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
-            {copied ? 'Copied' : 'Copy'}
+            {copied ? 'Copied' : 'Copy link'}
           </button>
         </div>
         <button className="text-btn" onClick={p.onNewRoom} disabled={p.live}>
