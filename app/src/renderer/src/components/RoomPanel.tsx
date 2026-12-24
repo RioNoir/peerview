@@ -78,7 +78,7 @@ export function RoomPanel(p: Props): React.JSX.Element {
           End stream
         </button>
       ) : (
-        <button className="btn go big" disabled={!p.canStart || p.starting} onClick={p.onStart}>
+        <button className="btn go live big" disabled={!p.canStart || p.starting} onClick={p.onStart}>
           <Radio size={17} aria-hidden="true" />
           {p.starting ? 'Starting…' : 'Go live'}
         </button>

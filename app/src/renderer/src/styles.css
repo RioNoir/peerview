@@ -129,8 +129,9 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .btn { padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--panel); color: var(--text); }
 .btn.primary { flex: 1; border: none; background: var(--accent); color: var(--on-accent); font-weight: 600; }
 .btn.danger { border-color: #5a2124; background: #2a1214; color: #ff8a8c; font-weight: 600; }
-.btn.go { border: none; background: var(--go); color: #fff; font-weight: 600; padding: 12px; }
-.btn.go:hover:not(:disabled) { background: var(--go-hover); }
+.btn.go { border: none; background: var(--accent); color: var(--on-accent); font-weight: 600; padding: 12px; }
+.btn.go.live { background: var(--go); color: #fff; }
+.btn.go.live:hover:not(:disabled) { background: var(--go-hover); }
 .stats { white-space: pre-line; font-family: var(--mono); font-size: 11px; color: var(--muted); line-height: 1.6; }
 .banner { margin: 12px 16px 0; padding: 10px 14px; border-radius: 8px; background: #2a2112; border: 1px solid #5a4520; color: #f1cf8f; display: flex; align-items: center; gap: 12px; }
 .banner .spacer { flex: 1; }
