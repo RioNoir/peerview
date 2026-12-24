@@ -14,6 +14,9 @@
   --ok: #3fb37f;
   --warn: #e3a34b;
   --live: #ff5a5f;
+  /* darker than --live: white text has to stay readable on it */
+  --go: #d92d3a;
+  --go-hover: #e23c48;
   --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   color-scheme: dark;
 }
@@ -126,7 +129,8 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .btn { padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--panel); color: var(--text); }
 .btn.primary { flex: 1; border: none; background: var(--accent); color: var(--on-accent); font-weight: 600; }
 .btn.danger { border-color: #5a2124; background: #2a1214; color: #ff8a8c; font-weight: 600; }
-.btn.go { border: none; background: var(--accent); color: var(--on-accent); font-weight: 600; padding: 12px; }
+.btn.go { border: none; background: var(--go); color: #fff; font-weight: 600; padding: 12px; }
+.btn.go:hover:not(:disabled) { background: var(--go-hover); }
 .stats { white-space: pre-line; font-family: var(--mono); font-size: 11px; color: var(--muted); line-height: 1.6; }
 .banner { margin: 12px 16px 0; padding: 10px 14px; border-radius: 8px; background: #2a2112; border: 1px solid #5a4520; color: #f1cf8f; display: flex; align-items: center; gap: 12px; }
 .banner .spacer { flex: 1; }
@@ -205,7 +209,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .source-info > div { display: flex; flex-direction: column; min-width: 0; }
 .source-info strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .source-info span { color: var(--muted); font-size: 11px; }
-.source-change { width: 100%; height: 38px; border: none; border-top: 1px solid var(--line-2); background: #1b2027; color: var(--accent); font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.source-change { width: 100%; height: 38px; border: 1px solid var(--line-2); border-radius: 8px; background: #1b2027; color: var(--accent); font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; }
 .source-change:hover { background: #222831; }
 
 /* Mixer */
