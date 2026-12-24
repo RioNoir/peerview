@@ -13,6 +13,8 @@ export interface ChannelView {
   active: boolean
   hint?: string
   micMode?: MicMode
+  /** name of the remembered device, when it is not connected */
+  missing?: string
   toggle?: { label: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }
 }
 
@@ -101,7 +103,7 @@ export function Mixer(p: Props): React.JSX.Element {
                 <Select
                   ariaLabel={`Device for ${ch.label}`}
                   value={ch.deviceId ?? ''}
-                  options={[{ value: '', label: 'None' }, ...ch.devices.map((d, i) => ({ value: d.deviceId, label: d.label || `Input ${i + 1}` }))]}
+                  options={[{ value: '', label: 'None' }, ...(ch.missing ? [{ value: ch.deviceId ?? '', label: `${ch.missing} (not connected)` }] : []), ...ch.devices.map((d, i) => ({ value: d.deviceId, label: d.label || `Input ${i + 1}` }))]}
                   onChange={(v) => p.onDevice(ch.id, v)}
                 />
               ) : null}
@@ -111,6 +113,7 @@ export function Mixer(p: Props): React.JSX.Element {
               {ch.toggle && (
                 <Switch label={ch.toggle.label} checked={ch.toggle.checked} disabled={ch.toggle.disabled} onChange={ch.toggle.onChange} />
               )}
+              {ch.missing && <span className="note warn">Not connected. It will come back when you plug it in.</span>}
               {ch.hint && <span className="note">{ch.hint}</span>}
             </div>
           )

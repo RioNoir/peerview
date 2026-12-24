@@ -7,9 +7,11 @@ interface Props {
   stream: MediaStream | null
   loading: boolean
   error: string | null
+  /** remembered source that is not available right now */
+  waitingFor?: string | null
 }
 
-export function Preview({ stream, loading, error }: Props): React.JSX.Element {
+export function Preview({ stream, loading, error, waitingFor }: Props): React.JSX.Element {
   const ref = useRef<HTMLVideoElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
   const popRef = useRef<Window | null>(null)
@@ -92,6 +94,12 @@ export function Preview({ stream, loading, error }: Props): React.JSX.Element {
           <div className="preview-empty">
             {error ? (
               <span className="error">{error}</span>
+            ) : waitingFor ? (
+              <span>
+                Waiting for “{waitingFor}”.
+                <br />
+                Open it, or choose another source.
+              </span>
             ) : loading ? (
               <span>Starting capture…</span>
             ) : (

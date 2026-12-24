@@ -58,27 +58,15 @@ export function formatBitrate(kbps: number): string {
   return kbps >= 1000 ? `${(kbps / 1000).toLocaleString('en-US')} Mbps` : `${kbps} kbps`
 }
 
-const KEY = 'peerview.video'
-const VERSION_KEY = 'peerview.video.version'
-
-/** Settings saved up to 0.1.1: bitrates that were a default or a preset move to the new, higher ones. */
-function raiseOldBitrate(v: VideoSettings): VideoSettings {
-  const next: Record<string, number> = { '15/2500': 6000, '30/4000': 8000, '60/6000': 12000, '60/8000': 12000 }
-  return { ...v, bitrate: next[`${v.fps}/${v.bitrate}`] ?? v.bitrate }
-}
-
-export function loadVideoSettings(): VideoSettings {
+/** Video settings saved up to 0.1.1: bitrates that were a default or a preset move to the new, higher ones. */
+export function loadOldVideoSettings(): VideoSettings {
   try {
-    const raw = localStorage.getItem(KEY)
+    const raw = localStorage.getItem('peerview.video')
     if (!raw) return DEFAULT_VIDEO
-    const saved: VideoSettings = { ...DEFAULT_VIDEO, ...JSON.parse(raw) }
-    return localStorage.getItem(VERSION_KEY) ? saved : raiseOldBitrate(saved)
+    const v: VideoSettings = { ...DEFAULT_VIDEO, ...JSON.parse(raw) }
+    const next: Record<string, number> = { '15/2500': 6000, '30/4000': 8000, '60/6000': 12000, '60/8000': 12000 }
+    return { ...v, bitrate: next[`${v.fps}/${v.bitrate}`] ?? v.bitrate }
   } catch {
     return DEFAULT_VIDEO
   }
-}
-
-export function saveVideoSettings(v: VideoSettings): void {
-  localStorage.setItem(KEY, JSON.stringify(v))
-  localStorage.setItem(VERSION_KEY, '2')
 }

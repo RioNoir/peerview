@@ -45,6 +45,14 @@ To avoid a fixed limit:
 - The app disables Chromium's background throttling: the host window is usually behind what is being streamed.
 - The preview shows the local picture (source plus webcam overlay), not the encoded stream viewers receive.
 
+## Saved settings
+
+`lib/setup.ts` defines the stream setup: source, audio inputs with levels, video quality, webcam overlay and room settings. The current one is stored in `localStorage` at every change and restored at launch; templates are named copies of it.
+
+- Windows get a new ID at every launch, so sources are found again by name. If the saved source is not there, the app waits for it and never shares something else instead.
+- A saved microphone or camera that is not connected stays selected and comes back when plugged in.
+- The room password is never saved. A setup that had one only records that fact, and the app asks for it again.
+
 ## Media quality
 
 `net/peer.ts` wraps `RTCPeerConnection` for both sides:

@@ -7,6 +7,8 @@ interface Props {
   settings: OverlaySettings
   enabled: boolean
   error: string | null
+  /** name of the remembered camera, when it is not connected */
+  missing: string | null
   onEnabled: (on: boolean) => void
   onSettings: (s: OverlaySettings) => void
 }
@@ -25,20 +27,24 @@ const SIZES: { value: OverlaySize; label: string }[] = [
 ]
 
 /** Webcam in a corner of the stream. */
-export function OverlayPanel({ cameras, settings, enabled, error, onEnabled, onSettings }: Props): React.JSX.Element {
+export function OverlayPanel({ cameras, settings, enabled, error, missing, onEnabled, onSettings }: Props): React.JSX.Element {
   return (
     <>
       <SectionTitle icon={Webcam}>Webcam overlay</SectionTitle>
-      <Switch label="Show webcam on the stream" checked={enabled} disabled={cameras.length === 0} onChange={onEnabled} />
-      {cameras.length === 0 && <span className="note">No other camera found.</span>}
+      <Switch label="Show webcam on the stream" checked={enabled} disabled={cameras.length === 0 && !enabled} onChange={onEnabled} />
+      {cameras.length === 0 && !missing && <span className="note">No other camera found.</span>}
+      {missing && <span className="note warn">{missing} is not connected. It will come back when you plug it in.</span>}
       {error && <span className="note warn">{error}</span>}
       {enabled && (
         <>
           <Select
             label="Camera"
             value={settings.deviceId}
-            options={cameras.map((c, i) => ({ value: c.deviceId, label: c.label || `Camera ${i + 1}` }))}
-            onChange={(deviceId) => onSettings({ ...settings, deviceId })}
+            options={[
+              ...(missing ? [{ value: settings.deviceId, label: `${missing} (not connected)` }] : []),
+              ...cameras.map((c, i) => ({ value: c.deviceId, label: c.label || `Camera ${i + 1}` }))
+            ]}
+            onChange={(deviceId) => onSettings({ ...settings, deviceId, label: cameras.find((c) => c.deviceId === deviceId)?.label ?? settings.label })}
           />
           <div className="field">
             <span id="overlay-corner">Position</span>

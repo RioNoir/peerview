@@ -411,3 +411,17 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   .player-live .dot, .player-resume, .player-menu { animation: none; }
   .player-bar, .player.show .player-bar { transform: none; }
 }
+
+/* Templates */
+.templates { display: flex; flex-direction: column; gap: 8px; }
+.template-row { display: flex; gap: 6px; align-items: center; }
+.template-row .select-wrap, .template-row .input { flex: 1; min-width: 0; width: 0; }
+.template-row .icon-btn { width: 36px; height: 36px; border-radius: 8px; flex-shrink: 0; }
+.template-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.template-actions .btn { flex: 1 1 auto; height: 32px; padding: 0 10px; font-size: 12px; white-space: nowrap; }
+.template-confirm { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.template-confirm span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.reminder { display: flex; gap: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid #5a4520; background: #2a2112; color: #f1cf8f; font-size: 12px; }
+.reminder svg { flex-shrink: 0; margin-top: 1px; }
+.reminder-actions { display: flex; gap: 6px; margin-top: 8px; }
+.reminder .mini { color: var(--text); }

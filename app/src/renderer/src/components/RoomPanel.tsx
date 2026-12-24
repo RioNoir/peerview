@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Check, ChevronDown, ChevronRight, Copy, MessageSquare, Radio, RefreshCw, Settings2, Square, Users, X } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, Copy, Lock, MessageSquare, Radio, RefreshCw, Settings2, Square, Users, X } from 'lucide-react'
 import { appLink, webLink, type Invite } from '../net/invite'
 import type { HostRoomSettings, ViewerInfo } from '../net/host'
 import { SectionTitle, Switch } from './ui'
@@ -12,6 +12,9 @@ interface Props {
   onNewRoom: () => void
   settings: HostRoomSettings
   onSettings: (s: HostRoomSettings) => void
+  /** the remembered room had a password, which must be typed again */
+  passwordReminder: boolean
+  onDismissReminder: () => void
   canStart: boolean
   live: boolean
   starting: boolean
@@ -130,6 +133,23 @@ export function RoomPanel(p: Props): React.JSX.Element {
           New link (the old one stops working)
         </button>
       </div>
+
+      {p.passwordReminder && (
+        <div className="reminder" role="status">
+          <Lock size={15} aria-hidden="true" />
+          <span>
+            This room had a password. Passwords are not saved: set it again, or stay without one.
+            <span className="reminder-actions">
+              <button className="mini" onClick={() => setShowSettings(true)}>
+                Set password
+              </button>
+              <button className="mini" onClick={p.onDismissReminder}>
+                No password
+              </button>
+            </span>
+          </span>
+        </div>
+      )}
 
       {/* Room settings, collapsed by default */}
       <div className="room-settings">

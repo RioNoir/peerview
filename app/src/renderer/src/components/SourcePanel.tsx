@@ -2,9 +2,13 @@ import { useState, type ReactNode } from 'react'
 import { AppWindow, ArrowLeftRight, Camera, ChevronDown, ChevronRight, Monitor, SlidersHorizontal } from 'lucide-react'
 import { BITRATE_OPTIONS, CODECS, PRESETS, RESOLUTIONS, formatBitrate, matchPreset, type VideoSettings } from '../lib/settings'
 import type { SelectedSource } from './SourcePicker'
+import type { SavedSource } from '../lib/setup'
 import { SectionTitle, Segmented, Select, Switch } from './ui'
 
 interface Props {
+  templates: ReactNode
+  /** remembered source that is not available right now */
+  waitingFor: SavedSource | null
   source: SelectedSource | null
   resolutionLabel: string
   /** largest mode of the current video device, to offer only the sizes it supports */
@@ -19,13 +23,15 @@ interface Props {
 const KIND_LABEL = { screen: 'Entire screen', window: 'Application window', camera: 'Camera' } as const
 const KIND_ICON = { screen: Monitor, window: AppWindow, camera: Camera } as const
 
-export function SourcePanel({ source, resolutionLabel, maxSize, onChangeSource, video, onVideo, overlay }: Props): React.JSX.Element {
+export function SourcePanel({ templates, waitingFor, source, resolutionLabel, maxSize, onChangeSource, video, onVideo, overlay }: Props): React.JSX.Element {
   const [advanced, setAdvanced] = useState(false)
   const set = <K extends keyof VideoSettings>(key: K, value: VideoSettings[K]): void => onVideo({ ...video, [key]: value })
-  const KindIcon = source ? KIND_ICON[source.kind] : Monitor
+  const KindIcon = source ? KIND_ICON[source.kind] : waitingFor ? KIND_ICON[waitingFor.kind] : Monitor
 
   return (
     <aside className="panel left" aria-label="Source and video quality">
+      {templates}
+
       <SectionTitle icon={Monitor}>Source</SectionTitle>
       <div className="source-card">
         <div className="source-thumb">
@@ -34,8 +40,8 @@ export function SourcePanel({ source, resolutionLabel, maxSize, onChangeSource, 
         <div className="source-info">
           <KindIcon size={16} className="accent" aria-hidden="true" />
           <div>
-            <strong>{source?.name ?? 'No source selected'}</strong>
-            <span>{source ? `${KIND_LABEL[source.kind]}${resolutionLabel ? ` · ${resolutionLabel}` : ''}` : 'Choose what to share'}</span>
+            <strong>{source?.name ?? waitingFor?.name ?? 'No source selected'}</strong>
+            <span>{source ? `${KIND_LABEL[source.kind]}${resolutionLabel ? ` · ${resolutionLabel}` : ''}` : waitingFor ? 'Not available now' : 'Choose what to share'}</span>
           </div>
         </div>
         <button className="source-change" onClick={onChangeSource}>

@@ -4,23 +4,9 @@ import OverlayWorker from './overlay.worker?worker'
 export type { Corner, OverlayLayout, OverlaySize } from './overlay.worker'
 
 export interface OverlaySettings extends OverlayLayout {
+  /** empty = the first camera available */
   deviceId: string
-}
-
-const KEY = 'peerview.overlay'
-const DEFAULT: OverlaySettings = { deviceId: '', corner: 'bottom-right', size: 'medium' }
-
-/** Remembers device, corner and size. The webcam itself is never turned on by itself at launch. */
-export function loadOverlaySettings(): OverlaySettings {
-  try {
-    return { ...DEFAULT, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }
-  } catch {
-    return DEFAULT
-  }
-}
-
-export function saveOverlaySettings(s: OverlaySettings): void {
-  localStorage.setItem(KEY, JSON.stringify(s))
+  label: string
 }
 
 // Insertable streams for tracks: Chromium only, which is what the host always runs on

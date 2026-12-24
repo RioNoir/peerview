@@ -9,21 +9,29 @@ import { Mixer, type ChannelView } from './components/Mixer'
 import { RoomPanel } from './components/RoomPanel'
 import { AudioMixer } from './lib/audioMixer'
 import { OverlayPanel } from './components/OverlayPanel'
-import { OverlayCompositor, loadOverlaySettings, saveOverlaySettings, type OverlaySettings } from './lib/overlay'
+import { OverlayCompositor, type OverlaySettings } from './lib/overlay'
+import { TemplateBar } from './components/TemplateBar'
+import {
+  findDevice,
+  findSource,
+  loadSetup,
+  loadTemplates,
+  sameSetup,
+  saveSetup,
+  saveTemplates,
+  type MicInput,
+  type SavedSource,
+  type StreamSetup,
+  type Template
+} from './lib/setup'
 import type { ChatMsg } from './net/chat'
-import { applyVideoSettings, videoCapabilities, captureCamera, captureDesktop, captureMicrophone, captureOverlayCamera, type MicMode, listDevices, stopStream } from './lib/capture'
-import { formatBitrate, loadVideoSettings, saveVideoSettings, type VideoSettings } from './lib/settings'
+import { applyVideoSettings, videoCapabilities, captureCamera, captureDesktop, captureMicrophone, captureOverlayCamera, listDevices, stopStream } from './lib/capture'
+import { formatBitrate, type VideoSettings } from './lib/settings'
 import { loadRoomKeys, newRoomKeys } from './lib/room'
 import { HostSession, type HostRoomSettings, type ViewerInfo } from './net/host'
 import { hostIdentity } from './net/identity'
 import { relayUrls, webBase, type NetworkConfig } from './net/config'
 import { WEB_VIEWER_BASE, type Invite } from './net/invite'
-
-interface MicInput {
-  id: string
-  deviceId: string
-  mode: MicMode
-}
 
 function describeError(err: unknown): string {
   const name = err instanceof DOMException ? err.name : ''
@@ -39,19 +47,6 @@ interface StudioProps {
   onOpenJoin: () => void
 }
 
-const ROOM_SETTINGS_KEY = 'peerview.roomSettings'
-
-function loadRoomSettings(): HostRoomSettings {
-  const base: HostRoomSettings = { roomName: 'My stream', maxViewers: 0, password: '', requireApproval: true, maxDirect: 4 }
-  try {
-    const raw = localStorage.getItem(ROOM_SETTINGS_KEY)
-    // the password is never written to disk
-    return raw ? { ...base, ...JSON.parse(raw), password: '' } : base
-  } catch {
-    return base
-  }
-}
-
 function formatElapsed(ms: number): string {
   const s = Math.floor(ms / 1000)
   const pad = (n: number): string => String(n).padStart(2, '0')
@@ -61,23 +56,34 @@ function formatElapsed(ms: number): string {
 export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioProps): React.JSX.Element {
   const [sys, setSys] = useState<SystemInfo | null>(null)
   const [perm, setPerm] = useState<PermissionsStatus | null>(null)
+  // What was chosen last time, restored piece by piece
+  const [initial] = useState(loadSetup)
   const [source, setSource] = useState<SelectedSource | null>(null)
+  /** remembered source not found yet, e.g. a window that is not open */
+  const [wanted, setWanted] = useState<SavedSource | null>(initial.source)
+  /** looked for and not there */
+  const [sourceMissing, setSourceMissing] = useState(false)
+  const [templates, setTemplates] = useState<Template[]>(loadTemplates)
+  const [templateId, setTemplateId] = useState(() => localStorage.getItem('peerview.template') ?? '')
+  /** a remembered setup had a password, which is never saved: ask for it again */
+  const [passwordReminder, setPasswordReminder] = useState(initial.hasPassword)
+  const [devicesReady, setDevicesReady] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [devices, setDevices] = useState<{ cameras: MediaDeviceInfo[]; mics: MediaDeviceInfo[] }>({ cameras: [], mics: [] })
-  const [video, setVideo] = useState<VideoSettings>(loadVideoSettings)
+  const [video, setVideo] = useState<VideoSettings>(initial.video)
   const [stream, setStream] = useState<MediaStream | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [sourceAudio, setSourceAudio] = useState(true)
+  const [sourceAudio, setSourceAudio] = useState(initial.sourceAudio)
   const [sourceHasAudio, setSourceHasAudio] = useState(false)
-  const [mics, setMics] = useState<MicInput[]>([{ id: 'mic-1', deviceId: '', mode: 'voice' }])
-  const [gains, setGains] = useState<Record<string, number>>({})
-  const [mutes, setMutes] = useState<Record<string, boolean>>({})
+  const [mics, setMics] = useState<MicInput[]>(initial.mics)
+  const [gains, setGains] = useState<Record<string, number>>(initial.gains)
+  const [mutes, setMutes] = useState<Record<string, boolean>>(initial.mutes)
   const [monitors, setMonitors] = useState<Record<string, boolean>>({})
   const [levels, setLevels] = useState<Record<string, number>>({})
   const [roomKeys, setRoomKeys] = useState(loadRoomKeys)
   const [hostUserId, setHostUserId] = useState<string | null>(null)
-  const [roomSettings, setRoomSettings] = useState<HostRoomSettings>(loadRoomSettings)
+  const [roomSettings, setRoomSettings] = useState<HostRoomSettings>({ ...initial.room, password: '' })
   const [live, setLive] = useState(false)
   const [starting, setStarting] = useState(false)
   const [liveSince, setLiveSince] = useState(0)
@@ -86,8 +92,8 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
   const hostRef = useRef<HostSession | null>(null)
   const [messages, setMessages] = useState<ChatMsg[]>([])
   const [selfId, setSelfId] = useState('')
-  const [overlay, setOverlay] = useState<OverlaySettings>(loadOverlaySettings)
-  const [overlayOn, setOverlayOn] = useState(false)
+  const [overlay, setOverlay] = useState<OverlaySettings>(initial.overlay)
+  const [overlayOn, setOverlayOn] = useState(initial.overlayOn)
   const [overlayError, setOverlayError] = useState<string | null>(null)
   const [overlayCam, setOverlayCam] = useState<MediaStream | null>(null)
   /** what viewers see: the source, or the source with the webcam on top */
@@ -95,7 +101,8 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
   const compositorRef = useRef<OverlayCompositor | null>(null)
 
   const mixerRef = useRef<AudioMixer | null>(null)
-  const micStreams = useRef(new Map<string, MediaStream>())
+  /** running (or starting) capture of each input */
+  const micStreams = useRef(new Map<string, { key: string; stream: MediaStream | null }>())
   const videoRef = useRef(video)
   videoRef.current = video
 
@@ -105,14 +112,17 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
     mixerRef.current = mixer
     const streams = micStreams.current
     return () => {
-      streams.forEach((s) => stopStream(s))
+      streams.forEach((s) => stopStream(s.stream))
       streams.clear()
       void mixer.close()
       mixerRef.current = null
     }
   }, [])
 
-  const refreshDevices = useCallback(async () => setDevices(await listDevices()), [])
+  const refreshDevices = useCallback(async () => {
+    setDevices(await listDevices())
+    setDevicesReady(true)
+  }, [])
 
   useEffect(() => {
     void window.peerview.systemInfo().then(setSys)
@@ -124,7 +134,7 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
 
   // First launch: share the main display until the user picks something else
   useEffect(() => {
-    if (!sys) return
+    if (!sys || initial.source) return
     void window.peerview
       .listSources('screen')
       .then((list) => {
@@ -132,7 +142,40 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
         if (first) setSource((cur) => cur ?? { kind: 'screen', id: first.id, name: first.name, thumbnail: first.thumbnail, appIcon: null })
       })
       .catch(() => setError('Cannot read sources: check the screen recording permission.'))
-  }, [sys])
+  }, [sys, initial])
+
+  // Look for the remembered source, and keep looking while it is not there
+  useEffect(() => {
+    setSourceMissing(false)
+    if (!sys || !wanted) return
+    if (wanted.kind === 'camera') {
+      const cam = findDevice(devices.cameras, { deviceId: wanted.id, label: wanted.name })
+      if (cam) {
+        setSource({ kind: 'camera', id: cam.deviceId, name: cam.label || wanted.name, thumbnail: '', appIcon: null })
+        setWanted(null)
+      } else setSourceMissing(devicesReady)
+      return
+    }
+    let cancelled = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const look = async (): Promise<void> => {
+      const list = await window.peerview.listSources(wanted.kind as 'screen' | 'window').catch(() => [])
+      if (cancelled) return
+      const found = findSource(list, wanted)
+      if (found) {
+        setSource({ kind: found.kind, id: found.id, name: found.name, thumbnail: found.thumbnail, appIcon: found.appIcon })
+        setWanted(null)
+      } else {
+        setSourceMissing(true)
+        timer = setTimeout(() => void look(), 4000)
+      }
+    }
+    void look()
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [sys, wanted, devices.cameras, devicesReady])
 
   // Start/restart capture when the source changes
   const kind = source?.kind ?? null
@@ -179,7 +222,9 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
     () => devices.cameras.filter((c) => !(kind === 'camera' && c.deviceId === selectedId)),
     [devices.cameras, kind, selectedId]
   )
-  const overlayId = (overlayCameras.find((c) => c.deviceId === overlay.deviceId) ?? overlayCameras[0])?.deviceId ?? null
+  // A remembered camera is never replaced by another one without asking
+  const overlayId = (overlay.deviceId ? findDevice(overlayCameras, overlay) : overlayCameras[0])?.deviceId ?? null
+  const overlayMissing = overlayOn && devicesReady && overlayId === null && Boolean(overlay.deviceId)
   useEffect(() => {
     if (!overlayOn || overlayId === null) return
     let cancelled = false
@@ -190,7 +235,7 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
         if (cancelled) return stopStream(s)
         current = s
         setOverlayCam(s)
-        s.getVideoTracks()[0].onended = () => !cancelled && setOverlayOn(false)
+        s.getVideoTracks()[0].onended = () => !cancelled && setOverlayCam(null)
         void refreshDevices()
       })
       .catch((e) => {
@@ -224,7 +269,6 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
   }, [stream, overlayCam])
 
   useEffect(() => {
-    saveOverlaySettings(overlay)
     compositorRef.current?.setLayout({ corner: overlay.corner, size: overlay.size })
   }, [overlay])
 
@@ -234,22 +278,31 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
     if (track) track.contentHint = video.priority === 'motion' ? 'motion' : 'detail'
   }, [program, video.priority])
 
+  // Volume, mute and local listening of every input
+  const levelsRef = useRef({ gains, mutes, monitors })
+  levelsRef.current = { gains, mutes, monitors }
+  const applyLevels = useCallback(() => {
+    const mixer = mixerRef.current
+    if (!mixer) return
+    for (const id of ['source', ...micStreams.current.keys()]) {
+      mixer.setGainDb(id, levelsRef.current.gains[id] ?? 0)
+      mixer.setMuted(id, levelsRef.current.mutes[id] ?? false)
+      mixer.setMonitor(id, levelsRef.current.monitors[id] ?? false)
+    }
+  }, [])
+  useEffect(applyLevels, [applyLevels, gains, mutes, monitors])
+
   // Source audio into the mixer
   useEffect(() => {
     const mixer = mixerRef.current
     if (!mixer) return
     const tracks = stream?.getAudioTracks() ?? []
     mixer.setInput('source', tracks.length ? new MediaStream(tracks) : null)
-    mixer.setGainDb('source', gains['source'] ?? 0)
-    mixer.setMuted('source', mutes['source'] ?? false)
-    mixer.setMonitor('source', monitors['source'] ?? false)
-    // gains/mutes are applied by their handlers; here only on stream change
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stream])
+    applyLevels()
+  }, [stream, applyLevels])
 
   // Video settings applied live
   useEffect(() => {
-    saveVideoSettings(video)
     if (stream) void applyVideoSettings(stream, video, kind === 'camera' ? 'camera' : 'desktop').catch(() => undefined)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [video, stream])
@@ -266,47 +319,95 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
     return () => clearInterval(t)
   }, [mics])
 
-  const setMicDevice = useCallback(
-    async (id: string, deviceId: string, mode: MicMode) => {
-      setMics((list) => list.map((m) => (m.id === id ? { ...m, deviceId, mode } : m)))
-      const mixer = mixerRef.current
-      stopStream(micStreams.current.get(id) ?? null)
-      micStreams.current.delete(id)
-      mixer?.setInput(id, null)
-      if (!deviceId) return
-      try {
-        const s = await captureMicrophone(deviceId, mode)
-        micStreams.current.set(id, s)
-        mixer?.setInput(id, s)
-        mixer?.setGainDb(id, gains[id] ?? 0)
-        mixer?.setMuted(id, mutes[id] ?? false)
-        mixer?.setMonitor(id, monitors[id] ?? false)
-        void refreshDevices()
-      } catch (e) {
-        setError(describeError(e))
-      }
-    },
-    [gains, mutes, monitors, refreshDevices]
-  )
+  // Audio inputs: open what is chosen and connected, close the rest. Also reopens a device plugged back in.
+  useEffect(() => {
+    if (!devicesReady) return
+    const running = micStreams.current
+    const stop = (id: string): void => {
+      stopStream(running.get(id)?.stream ?? null)
+      running.delete(id)
+      mixerRef.current?.removeInput(id)
+    }
+    for (const id of [...running.keys()]) if (!mics.some((m) => m.id === id)) stop(id)
+    for (const m of mics) {
+      const device = findDevice(devices.mics, m)
+      const key = device ? `${device.deviceId}|${m.mode}` : ''
+      if ((running.get(m.id)?.key ?? '') === key) continue
+      stop(m.id)
+      if (!device) continue
+      const entry: { key: string; stream: MediaStream | null } = { key, stream: null }
+      running.set(m.id, entry)
+      captureMicrophone(device.deviceId, m.mode)
+        .then((s) => {
+          // Changed or removed while it was opening
+          if (running.get(m.id) !== entry) return stopStream(s)
+          entry.stream = s
+          mixerRef.current?.setInput(m.id, s)
+          applyLevels()
+          s.getAudioTracks()[0].onended = () => {
+            if (running.get(m.id) === entry) stop(m.id)
+            void refreshDevices()
+          }
+        })
+        .catch((e) => running.get(m.id) === entry && setError(describeError(e)))
+    }
+  }, [mics, devices.mics, devicesReady, applyLevels, refreshDevices])
 
-  const onGain = (id: string, db: number): void => {
-    setGains((g) => ({ ...g, [id]: db }))
-    mixerRef.current?.setGainDb(id, db)
+  const updateMic = (id: string, change: Partial<MicInput>): void => setMics((list) => list.map((m) => (m.id === id ? { ...m, ...change } : m)))
+  const onGain = (id: string, db: number): void => setGains((g) => ({ ...g, [id]: db }))
+  const onMute = (id: string, muted: boolean): void => setMutes((m) => ({ ...m, [id]: muted }))
+  const onMonitor = (id: string, on: boolean): void => setMonitors((m) => ({ ...m, [id]: on }))
+  const addMic = (): void => setMics((list) => [...list, { id: `mic-${Date.now()}`, deviceId: '', label: '', mode: 'voice' }])
+  const removeMic = (id: string): void => setMics((list) => list.filter((m) => m.id !== id))
+
+  // Everything chosen, as remembered for the next launch and saved in templates
+  const setup: StreamSetup = useMemo(() => {
+    const { password, ...room } = roomSettings
+    const inputs = ['source', ...mics.map((m) => m.id)]
+    const only = <T,>(values: Record<string, T>): Record<string, T> => Object.fromEntries(Object.entries(values).filter(([id]) => inputs.includes(id)))
+    return {
+      source: wanted ?? (source && { kind: source.kind, id: source.id, name: source.name }),
+      sourceAudio,
+      video,
+      mics,
+      gains: only(gains),
+      mutes: only(mutes),
+      overlay,
+      overlayOn,
+      room,
+      hasPassword: Boolean(password) || passwordReminder
+    }
+  }, [wanted, source, sourceAudio, video, mics, gains, mutes, overlay, overlayOn, roomSettings, passwordReminder])
+  useEffect(() => saveSetup(setup), [setup])
+  useEffect(() => localStorage.setItem('peerview.template', templateId), [templateId])
+
+  const activeTemplate = templates.find((t) => t.id === templateId)
+  const changeTemplates = (list: Template[]): void => {
+    setTemplates(list)
+    saveTemplates(list)
   }
-  const onMute = (id: string, muted: boolean): void => {
-    setMutes((m) => ({ ...m, [id]: muted }))
-    mixerRef.current?.setMuted(id, muted)
-  }
-  const onMonitor = (id: string, on: boolean): void => {
-    setMonitors((m) => ({ ...m, [id]: on }))
-    mixerRef.current?.setMonitor(id, on)
-  }
-  const addMic = (): void => setMics((list) => [...list, { id: `mic-${Date.now()}`, deviceId: '', mode: 'voice' }])
-  const removeMic = (id: string): void => {
-    stopStream(micStreams.current.get(id) ?? null)
-    micStreams.current.delete(id)
-    mixerRef.current?.removeInput(id)
-    setMics((list) => list.filter((m) => m.id !== id))
+  const applyTemplate = (id: string): void => {
+    const t = templates.find((x) => x.id === id)
+    if (!t) return
+    const s = t.setup
+    setTemplateId(id)
+    setError(null)
+    if (s.source && !(source && source.kind === s.source.kind && source.name === s.source.name)) {
+      // Stop showing the old source right away: the new one may take a moment, or not be open
+      setSource(null)
+      setWanted(s.source)
+    } else setWanted(null)
+    setSourceAudio(s.sourceAudio)
+    setVideo(s.video)
+    setMics(s.mics)
+    setGains(s.gains)
+    setMutes(s.mutes)
+    setMonitors({})
+    setOverlay(s.overlay)
+    setOverlayOn(s.overlayOn)
+    // A password already typed stays: a template can never open a protected room
+    setRoomSettings({ ...s.room, password: roomSettings.password })
+    setPasswordReminder(s.hasPassword && !roomSettings.password)
   }
 
   useEffect(() => {
@@ -331,7 +432,6 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
   }, [outgoing])
 
   useEffect(() => {
-    localStorage.setItem(ROOM_SETTINGS_KEY, JSON.stringify({ ...roomSettings, password: '' }))
     void hostRef.current?.updateSettings(roomSettings)
   }, [roomSettings])
 
@@ -410,14 +510,15 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
         label: i === 0 ? 'Microphone' : `Input ${i + 1}`,
         icon: 'mic',
         devices: devices.mics,
-        deviceId: m.deviceId,
+        deviceId: findDevice(devices.mics, m)?.deviceId ?? m.deviceId,
         micMode: m.mode,
         removable: i > 0,
-        active: Boolean(m.deviceId)
+        active: Boolean(findDevice(devices.mics, m)),
+        missing: devicesReady && m.deviceId && !findDevice(devices.mics, m) ? m.label || 'Saved device' : undefined
       })
     })
     return list
-  }, [kind, sourceHasAudio, sourceAudio, systemAudio, stream, mics, devices.mics, monitors])
+  }, [kind, sourceHasAudio, sourceAudio, systemAudio, stream, mics, devices.mics, devicesReady, monitors])
 
   const trackSettings = stream?.getVideoTracks()[0]?.getSettings()
   const resolutionLabel = trackSettings?.width ? `${trackSettings.width}×${trackSettings.height}` : ''
@@ -466,7 +567,26 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
       )}
       <div className="workspace">
         <SourcePanel
+          templates={
+            <TemplateBar
+              templates={templates}
+              activeId={templateId}
+              modified={Boolean(activeTemplate) && !sameSetup(activeTemplate!.setup, setup)}
+              onApply={applyTemplate}
+              onCreate={(name) => {
+                const id = crypto.randomUUID()
+                changeTemplates([...templates, { id, name, setup }])
+                setTemplateId(id)
+              }}
+              onUpdate={() => changeTemplates(templates.map((t) => (t.id === templateId ? { ...t, setup } : t)))}
+              onDelete={() => {
+                changeTemplates(templates.filter((t) => t.id !== templateId))
+                setTemplateId('')
+              }}
+            />
+          }
           source={source}
+          waitingFor={sourceMissing ? wanted : null}
           resolutionLabel={resolutionLabel}
           maxSize={kind === 'camera' ? videoCapabilities(stream) : null}
           onChangeSource={() => {
@@ -478,16 +598,27 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
           overlay={
             <OverlayPanel
               cameras={overlayCameras}
-              settings={{ ...overlay, deviceId: overlayId ?? '' }}
-              enabled={overlayOn && overlayId !== null}
+              settings={{ ...overlay, deviceId: overlayId ?? overlay.deviceId }}
+              enabled={overlayOn}
+              missing={overlayMissing ? overlay.label || 'Saved camera' : null}
               error={overlayError}
-              onEnabled={setOverlayOn}
+              onEnabled={(on) => {
+                setOverlayOn(on)
+                // Remember which camera it is, even when the first one was picked automatically
+                const cam = overlayCameras.find((c) => c.deviceId === overlayId)
+                if (on && cam) setOverlay({ ...overlay, deviceId: cam.deviceId, label: cam.label })
+              }}
               onSettings={setOverlay}
             />
           }
         />
         <main className="center">
-          <Preview stream={program} loading={loading} error={error} />
+          <Preview
+            stream={program}
+            loading={loading}
+            error={error}
+            waitingFor={wanted && sourceMissing ? wanted.name : null}
+          />
           <Mixer
             channels={channels}
             levels={levels}
@@ -497,8 +628,8 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
             onMonitor={onMonitor}
             onGain={onGain}
             onMute={onMute}
-            onDevice={(id, d) => void setMicDevice(id, d, mics.find((m) => m.id === id)?.mode ?? 'voice')}
-            onMicMode={(id, mode) => void setMicDevice(id, mics.find((m) => m.id === id)?.deviceId ?? '', mode)}
+            onDevice={(id, deviceId) => updateMic(id, { deviceId, label: devices.mics.find((d) => d.deviceId === deviceId)?.label ?? '' })}
+            onMicMode={(id, mode) => updateMic(id, { mode })}
             onRemove={removeMic}
             onAdd={addMic}
           />
@@ -507,7 +638,12 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
           invite={invite}
           onNewRoom={() => setRoomKeys(newRoomKeys())}
           settings={roomSettings}
-          onSettings={setRoomSettings}
+          onSettings={(s) => {
+            setRoomSettings(s)
+            if (s.password) setPasswordReminder(false)
+          }}
+          passwordReminder={passwordReminder}
+          onDismissReminder={() => setPasswordReminder(false)}
           canStart={Boolean(outgoing && invite)}
           live={live}
           starting={starting}
@@ -534,6 +670,7 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
             // Video devices start at their largest mode; the user can pick a smaller one afterwards
             if (s.kind === 'camera' && source?.id !== s.id) setVideo((v) => ({ ...v, resolution: 'source' }))
             setSourceAudio(withAudio)
+            setWanted(null)
             setSource(s)
             setPickerOpen(false)
           }}
