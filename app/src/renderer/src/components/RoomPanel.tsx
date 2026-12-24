@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Check, ChevronDown, ChevronRight, Copy, Lock, MessageSquare, Radio, RefreshCw, Settings2, Square, Users, X } from 'lucide-react'
+import { Check, Copy, Lock, MessageSquare, Radio, RefreshCw, Settings2, Square, Users, X } from 'lucide-react'
 import { appLink, webLink, type Invite } from '../net/invite'
 import type { HostRoomSettings, ViewerInfo } from '../net/host'
-import { SectionTitle, Switch } from './ui'
+import { CollapsibleSection, Switch } from './ui'
 import { Chat, useUnread } from './Chat'
 import type { ChatMsg } from '../net/chat'
 import { qualityLabel } from '../net/quality'
@@ -49,6 +49,7 @@ export function RoomPanel(p: Props): React.JSX.Element {
   const [linkType, setLinkType] = useState<'app' | 'web'>('web')
   const [copied, setCopied] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
+  const [showViewers, setShowViewers] = useState(true)
   const link = p.invite ? (linkType === 'app' ? appLink(p.invite) : webLink(p.invite, p.webBase)) : ''
 
   const copy = async (): Promise<void> => {
@@ -63,11 +64,27 @@ export function RoomPanel(p: Props): React.JSX.Element {
   const pending = p.viewers.filter((v) => v.state === 'pending')
   const names = new Map(p.viewers.map((v) => [v.peerId, v.name]))
   const s = p.settings
-  const summary = [
-    s.password ? 'Password' : 'No password',
-    s.requireApproval ? 'approval on' : 'open',
-    s.maxViewers ? `max ${s.maxViewers}` : 'no limit'
-  ].join(' · ')
+  const access = [s.password && 'Password', s.requireApproval && 'Approval'].filter(Boolean).join(' + ') || 'Open'
+
+  // Someone waiting must never be hidden: shown below the section when it is closed
+  const requests = pending.length > 0 && (
+    <div className="viewer-list">
+      {pending.map((v) => (
+        <div className="viewer-row pending" key={v.peerId}>
+          <span className="who">
+            {v.name}
+            <small>wants to join</small>
+          </span>
+          <button className="mini ok" onClick={() => p.onApprove(v.peerId)} aria-label={`Accept ${v.name}`} title="Accept">
+            <Check size={14} aria-hidden="true" />
+          </button>
+          <button className="mini no" onClick={() => p.onDeny(v.peerId)} aria-label={`Reject ${v.name}`} title="Reject">
+            <X size={14} aria-hidden="true" />
+          </button>
+        </div>
+      ))}
+    </div>
+  )
 
   return (
     <aside className="panel right" aria-label="Room">
@@ -151,84 +168,59 @@ export function RoomPanel(p: Props): React.JSX.Element {
         </div>
       )}
 
-      {/* Room settings, collapsed by default */}
-      <div className="room-settings">
-        <button className="room-settings-head" aria-expanded={showSettings} onClick={() => setShowSettings(!showSettings)}>
-          <Settings2 size={14} aria-hidden="true" />
-          <span>
-            Room settings
-            <small>{summary}</small>
-          </span>
-          {showSettings ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
-        </button>
-        {showSettings && (
-          <div className="room-settings-body">
-            <label className="field">
-              Room name
-              <input className="input" value={s.roomName} maxLength={60} onChange={(e) => set('roomName', e.target.value)} />
-            </label>
-            <label className="field">
-              Password
-              <input
-                className="input"
-                type="password"
-                autoComplete="new-password"
-                value={s.password}
-                onChange={(e) => set('password', e.target.value)}
-                placeholder="None"
-              />
-            </label>
-            <Switch label="Approve who joins" checked={s.requireApproval} onChange={(v) => set('requireApproval', v)} />
-            <NumberRow label="Max viewers" hint="0 = no limit" value={s.maxViewers} onChange={(v) => set('maxViewers', v)} />
-            <NumberRow label="Served by your PC" hint="Beyond this, viewers relay to each other" value={s.maxDirect} onChange={(v) => set('maxDirect', v)} />
+      <hr className="divider" />
+      <CollapsibleSection icon={Settings2} title="Room settings" open={showSettings} onToggle={() => setShowSettings(!showSettings)} summary={access}>
+        <label className="field">
+          Room name
+          <input className="input" value={s.roomName} maxLength={60} onChange={(e) => set('roomName', e.target.value)} />
+        </label>
+        <label className="field">
+          Password
+          <input
+            className="input"
+            type="password"
+            autoComplete="new-password"
+            value={s.password}
+            onChange={(e) => set('password', e.target.value)}
+            placeholder="None"
+          />
+        </label>
+        <Switch label="Approve who joins" checked={s.requireApproval} onChange={(v) => set('requireApproval', v)} />
+        <NumberRow label="Max viewers" hint="0 = no limit" value={s.maxViewers} onChange={(v) => set('maxViewers', v)} />
+        <NumberRow label="Served by your PC" hint="Beyond this, viewers relay to each other" value={s.maxDirect} onChange={(v) => set('maxDirect', v)} />
+      </CollapsibleSection>
+
+      <hr className="divider" />
+      <CollapsibleSection
+        icon={Users}
+        title={`Viewers · ${watching.length}${s.maxViewers ? ` / ${s.maxViewers}` : ''}`}
+        open={showViewers}
+        onToggle={() => setShowViewers(!showViewers)}
+      >
+        {showViewers && requests}
+        {watching.length === 0 ? (
+          <div className="empty-viewers">{p.live ? 'Waiting for viewers. Share the invite link.' : 'Viewers appear here once you go live.'}</div>
+        ) : (
+          <div className="viewer-list">
+            {watching.map((v) => (
+              <div className="viewer-row" key={v.peerId}>
+                <span className="who" title={v.name}>
+                  {v.name}
+                  <small className={v.parent || v.relayed ? 'relay' : 'ok'}>
+                    {v.parent ? `via ${names.get(v.parent) ?? 'viewer'}` : v.relayed ? 'through TURN' : 'direct'}
+                    {v.parent === null && v.rttMs !== null ? ` · ${v.rttMs} ms` : ''}
+                    {v.quality !== 'auto' ? ` · ${qualityLabel(v.quality)}` : ''}
+                  </small>
+                </span>
+                <button className="mini no" onClick={() => p.onDeny(v.peerId)} aria-label={`Remove ${v.name}`} title="Remove">
+                  <X size={14} aria-hidden="true" />
+                </button>
+              </div>
+            ))}
           </div>
         )}
-      </div>
-
-      {/* Viewers */}
-      <SectionTitle icon={Users}>
-        Viewers · {watching.length}
-        {s.maxViewers ? ` / ${s.maxViewers}` : ''}
-      </SectionTitle>
-      {pending.length > 0 && (
-        <div className="viewer-list">
-          {pending.map((v) => (
-            <div className="viewer-row pending" key={v.peerId}>
-              <span className="who">
-                {v.name}
-                <small>wants to join</small>
-              </span>
-              <button className="mini ok" onClick={() => p.onApprove(v.peerId)} aria-label={`Accept ${v.name}`} title="Accept">
-                <Check size={14} aria-hidden="true" />
-              </button>
-              <button className="mini no" onClick={() => p.onDeny(v.peerId)} aria-label={`Reject ${v.name}`} title="Reject">
-                <X size={14} aria-hidden="true" />
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-      {watching.length === 0 ? (
-        <div className="empty-viewers">{p.live ? 'Waiting for viewers. Share the invite link.' : 'Viewers appear here once you go live.'}</div>
-      ) : (
-        <div className="viewer-list">
-          {watching.map((v) => (
-            <div className="viewer-row" key={v.peerId}>
-              <span className="who" title={v.name}>
-                {v.name}
-                <small className={v.parent || v.relayed ? 'relay' : 'ok'}>
-                  {v.parent ? `via ${names.get(v.parent) ?? 'viewer'}` : v.relayed ? 'through TURN' : 'direct'}
-                  {v.parent === null && v.rttMs !== null ? ` · ${v.rttMs} ms` : ''}
-                  {v.quality !== 'auto' ? ` · ${qualityLabel(v.quality)}` : ''}
-                </small>
-              </span>
-              <button className="mini no" onClick={() => p.onDeny(v.peerId)} aria-label={`Remove ${v.name}`} title="Remove">
-                <X size={14} aria-hidden="true" />
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
+      </CollapsibleSection>
+      {!showViewers && requests}
 
       <div style={{ flex: 1 }} />
       <span className="note footer-note">Network: {p.networkLabel}</span>
