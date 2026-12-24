@@ -65,7 +65,8 @@ export function Preview({ stream, loading, error, waitingFor }: Props): React.JS
   }
 
   const fullscreen = (): void => {
-    void wrapRef.current?.requestFullscreen()
+    if (document.fullscreenElement) void document.exitFullscreen()
+    else void wrapRef.current?.requestFullscreen()
   }
 
   return (

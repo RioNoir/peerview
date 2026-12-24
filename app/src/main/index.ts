@@ -124,7 +124,7 @@ function registerCaptureHandler(): void {
 
   // Allow only the permissions that are actually needed
   session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
-    callback(['media', 'display-capture', 'clipboard-sanitized-write'].includes(permission))
+    callback(['media', 'display-capture', 'clipboard-sanitized-write', 'fullscreen'].includes(permission))
   })
 }
 
