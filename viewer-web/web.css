@@ -2,11 +2,7 @@ body { user-select: text; }
 .web-landing { min-height: 100%; display: flex; align-items: center; justify-content: center; padding: 24px; }
 .web-form { display: flex; flex-direction: column; gap: 14px; }
 .web-landing .modal { width: min(440px, 100%); }
-@media (max-width: 640px) {
-  .viewer-bar { height: auto; flex-wrap: wrap; padding: 8px 12px; row-gap: 8px; }
-  .viewer-bar .field.inline { display: none; }
-}
 @media (max-width: 760px) {
-  .viewer-body { flex-direction: column; }
+  .viewer { flex-direction: column; }
   .viewer-chat { width: 100%; height: 45%; border-left: none; border-top: 1px solid var(--line); }
 }

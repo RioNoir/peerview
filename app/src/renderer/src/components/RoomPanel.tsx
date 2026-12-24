@@ -43,7 +43,7 @@ function NumberRow({ label, value, onChange, hint }: { label: string; value: num
 export function RoomPanel(p: Props): React.JSX.Element {
   const [tab, setTab] = useState<'room' | 'chat'>('room')
   const unread = useUnread(p.messages, p.selfId, tab === 'chat')
-  const [linkType, setLinkType] = useState<'app' | 'web'>('app')
+  const [linkType, setLinkType] = useState<'app' | 'web'>('web')
   const [copied, setCopied] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
   const link = p.invite ? (linkType === 'app' ? appLink(p.invite) : webLink(p.invite, p.webBase)) : ''
@@ -111,7 +111,7 @@ export function RoomPanel(p: Props): React.JSX.Element {
         <div className="invite-head">
           <span>Invite link</span>
           <div className="mini-tabs" role="radiogroup" aria-label="Link for">
-            {(['app', 'web'] as const).map((t) => (
+            {(['web', 'app'] as const).map((t) => (
               <button key={t} role="radio" aria-checked={linkType === t} className={linkType === t ? 'active' : ''} onClick={() => setLinkType(t)}>
                 {t === 'app' ? 'App' : 'Browser'}
               </button>

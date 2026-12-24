@@ -28,6 +28,7 @@
 - **Chat**: host and viewers talk in the room, over the same encrypted peer-to-peer connections.
 - **Full video control**: resolution up to 4K, 15–120 fps, bitrate per viewer, codec (VP9, H.264, AV1, VP8), smoothness vs sharpness, quality presets.
 - **True source preview**: the preview is your local source, not the re-streamed feed. Pop it out in its own window or go fullscreen.
+- **Viewer player**: controls over the video that hide by themselves, quality menu, picture in picture, keyboard shortcuts (K pause, M mute, F fullscreen, C chat) and optional image enhancement on the viewer's graphics card.
 - **Invite links**: viewers join from the desktop app (`peerview://`) or from any browser.
 - **Private by design**: the room secret lives in the link fragment and never reaches any server; signaling is encrypted, media is encrypted by WebRTC, and viewers only accept video from the host's cryptographic identity.
 - **Room control**: optional password, manual approval of who joins, viewer limit, kick.

@@ -1,9 +1,13 @@
+import { EnhancedCanvas } from './EnhancedCanvas'
 import { useEffect, useRef, useState, type Ref } from 'react'
 
 interface Props {
   stream: MediaStream | null
   muted?: boolean
   videoRef?: Ref<HTMLVideoElement>
+  /** improve the picture on the graphics card */
+  enhance?: boolean
+  onEnhanceFail?: () => void
 }
 
 /**
@@ -11,7 +15,7 @@ interface Props {
  * the picture, so nothing around it (window shape, fullscreen, browser zoom or
  * "fill the screen" extensions) can stretch the image.
  */
-export function FittedVideo({ stream, muted, videoRef }: Props): React.JSX.Element {
+export function FittedVideo({ stream, muted, videoRef, enhance, onEnhanceFail }: Props): React.JSX.Element {
   const ref = useRef<HTMLVideoElement | null>(null)
   const [aspect, setAspect] = useState(16 / 9)
 
@@ -26,13 +30,13 @@ export function FittedVideo({ stream, muted, videoRef }: Props): React.JSX.Eleme
 
   return (
     <div className="fitted">
+      <div className="picture" style={{ aspectRatio: aspect, width: `min(100cqw, calc(100cqh * ${aspect}))` }}>
       <video
         ref={(el) => {
           ref.current = el
           if (typeof videoRef === 'function') videoRef(el)
           else if (videoRef) videoRef.current = el
         }}
-        style={{ aspectRatio: aspect, width: `min(100cqw, calc(100cqh * ${aspect}))` }}
         autoPlay
         playsInline
         muted={muted}
@@ -40,6 +44,8 @@ export function FittedVideo({ stream, muted, videoRef }: Props): React.JSX.Eleme
         // the source can change size while streaming (a resized window)
         onResize={measure}
       />
+      {enhance && <EnhancedCanvas video={ref} onFail={onEnhanceFail} />}
+      </div>
     </div>
   )
 }

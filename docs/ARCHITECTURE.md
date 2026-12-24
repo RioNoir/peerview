@@ -63,6 +63,7 @@ Viewers send messages to the host only. The host accepts them from admitted view
 
 - Desktop app: `peerview://join#<invite>` link.
 - Browser: `https://<viewer-page>/#<invite>`, a static page with no backend.
+- Both use the same player (`components/Player.tsx`). *Enhance image* (`lib/enhancer.ts`) redraws each received frame with WebGL 2: bicubic enlargement plus adaptive sharpening. Each viewer turns it on or off; it is on by default except on touch devices, and unavailable without hardware-accelerated graphics.
 
 ## Local testing with two instances
 
