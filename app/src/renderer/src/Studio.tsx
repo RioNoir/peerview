@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { PermissionsStatus, SystemInfo } from '@shared/types'
 import { Settings, Users } from 'lucide-react'
 import { SourcePicker, type SelectedSource } from './components/SourcePicker'
+import { ConfirmDialog } from './components/ConfirmDialog'
 import { SourcePanel } from './components/SourcePanel'
 import { Brand } from './components/Brand'
 import { Preview } from './components/Preview'
@@ -13,6 +14,7 @@ import { OverlayCompositor, overlayLayout, type OverlaySettings } from './lib/ov
 import { StatsBar } from './components/StatsBar'
 import { TemplateBar } from './components/TemplateBar'
 import {
+  SETUP_REV,
   findDevice,
   findSource,
   loadSetup,
@@ -27,6 +29,7 @@ import {
 } from './lib/setup'
 import type { ChatMsg } from './net/chat'
 import { applyVideoSettings, videoCapabilities, captureCamera, captureDesktop, captureMicrophone, captureOverlayCamera, listDevices, stopStream } from './lib/capture'
+import { followContent } from './lib/content'
 import { formatBitrate, type VideoSettings } from './lib/settings'
 import { loadRoomKeys, newRoomKeys } from './lib/room'
 import { HostSession, type HostRoomSettings, type ViewerInfo } from './net/host'
@@ -86,6 +89,7 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
   const [hostUserId, setHostUserId] = useState<string | null>(null)
   const [roomSettings, setRoomSettings] = useState<HostRoomSettings>({ ...initial.room, password: '' })
   const [live, setLive] = useState(false)
+  const [confirmingEnd, setConfirmingEnd] = useState(false)
   const [starting, setStarting] = useState(false)
   const [liveSince, setLiveSince] = useState(0)
   const [now, setNow] = useState(Date.now())
@@ -273,11 +277,13 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
     compositorRef.current?.setLayout(overlayLayout(overlay))
   }, [overlay])
 
-  // The composited track is a new one: it needs the encoder hint too
+  // Tell the encoder what kind of picture it gets, on the track that is actually sent
   useEffect(() => {
     const track = program?.getVideoTracks()[0]
-    if (track) track.contentHint = video.priority === 'motion' ? 'motion' : 'detail'
-  }, [program, video.priority])
+    if (!track) return
+    if (video.priority === 'auto' && kind !== 'camera') return followContent(track)
+    track.contentHint = video.priority === 'detail' ? 'detail' : 'motion'
+  }, [program, video.priority, kind])
 
   // Volume, mute and local listening of every input
   const levelsRef = useRef({ gains, mutes, monitors })
@@ -367,6 +373,7 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
     const inputs = ['source', ...mics.map((m) => m.id)]
     const only = <T,>(values: Record<string, T>): Record<string, T> => Object.fromEntries(Object.entries(values).filter(([id]) => inputs.includes(id)))
     return {
+      rev: SETUP_REV,
       source: wanted ?? (source && { kind: source.kind, id: source.id, name: source.name }),
       sourceAudio,
       video,
@@ -471,6 +478,7 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
   const stopLive = async (): Promise<void> => {
     const session = hostRef.current
     hostRef.current = null
+    setConfirmingEnd(false)
     setLive(false)
     setViewers([])
     await session?.stop()
@@ -526,10 +534,12 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
   const showScreenBanner = sys?.platform === 'darwin' && kind !== 'camera' && perm && perm.screen !== 'granted'
   const watchingCount = viewers.filter((v) => v.state === 'watching').length
   const sentKbps = viewers.reduce((sum, v) => sum + (v.kbps ?? 0), 0)
+  const encoders = [...new Set(viewers.flatMap((v) => v.encoder ?? []))].join(', ')
   const stats = [
     ...(live
       ? [
           { label: 'Upload', value: formatBitrate(sentKbps < 1000 ? sentKbps : Math.round(sentKbps / 100) * 100) },
+          ...(encoders ? [{ label: 'Encoder', value: encoders }] : []),
           { label: 'Expected max', value: formatBitrate(video.bitrate * Math.max(1, watchingCount)) }
         ]
       : [
@@ -661,7 +671,7 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
           live={live}
           starting={starting}
           onStart={() => void startLive()}
-          onStop={() => void stopLive()}
+          onStop={() => setConfirmingEnd(true)}
           viewers={viewers}
           onApprove={(id) => void hostRef.current?.approve(id)}
           onDeny={(id) => void hostRef.current?.deny(id)}
@@ -671,6 +681,20 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
           webBase={webBase(network, WEB_VIEWER_BASE)}
         />
       </div>
+      {confirmingEnd && (
+        <ConfirmDialog
+          title="End the stream?"
+          message={
+            watchingCount === 0
+              ? 'Nobody is watching right now.'
+              : `${watchingCount === 1 ? '1 viewer' : `${watchingCount} viewers`} will be disconnected.`
+          }
+          confirmLabel="End stream"
+          cancelLabel="Keep streaming"
+          onConfirm={() => void stopLive()}
+          onCancel={() => setConfirmingEnd(false)}
+        />
+      )}
       {pickerOpen && (
         <SourcePicker
           current={source}

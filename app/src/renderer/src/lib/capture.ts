@@ -64,7 +64,6 @@ export async function captureDesktop(
     if (!withAudio) throw err
     stream = await attempt(false)
   }
-  applyHint(stream, settings)
   return { stream, hasAudio: stream.getAudioTracks().length > 0 }
 }
 
@@ -77,7 +76,6 @@ export async function captureCamera(
     video: { deviceId: { exact: deviceId }, ...sizeConstraints(settings, 'camera') },
     audio: audioDeviceId ? { deviceId: { exact: audioDeviceId }, ...RAW_AUDIO } : false
   })
-  applyHint(stream, settings)
   return { stream, hasAudio: stream.getAudioTracks().length > 0 }
 }
 
@@ -115,13 +113,7 @@ export async function captureMicrophone(deviceId: string, mode: MicMode): Promis
 export async function applyVideoSettings(stream: MediaStream, settings: VideoSettings, kind: CaptureKind = 'desktop'): Promise<void> {
   const track = stream.getVideoTracks()[0]
   if (!track) return
-  applyHint(stream, settings)
   await track.applyConstraints(sizeConstraints(settings, kind))
-}
-
-function applyHint(stream: MediaStream, settings: VideoSettings): void {
-  const track = stream.getVideoTracks()[0]
-  if (track) track.contentHint = settings.priority === 'motion' ? 'motion' : 'detail'
 }
 
 export async function listDevices(): Promise<{ cameras: MediaDeviceInfo[]; mics: MediaDeviceInfo[] }> {

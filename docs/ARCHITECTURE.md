@@ -58,10 +58,16 @@ To avoid a fixed limit:
 `net/peer.ts` wraps `RTCPeerConnection` for both sides:
 
 - Opus defaults to a mono phone call at about 32 kbps. The session descriptions ask for stereo at 256 kbps instead. **Both** sides must do it: the sender's encoder and the viewer's decoder each read their own setting.
-- The video encoder starts at 2.5 Mbps instead of 300 kbps, so the first seconds are not blurry.
+- The video encoder starts at 2.5 Mbps instead of 300 kbps, and is told from the start that it may go up to 60 Mbps. Otherwise the line is only measured up to about 2.5 Mbps, and the chosen bitrate is reached after 10 to 30 seconds.
 - Viewers keep a 150 ms jitter buffer: a little more delay in exchange for no audible time-stretching.
 
 `net/quality.ts` applies bitrate, codec and the viewer's quality choice per connection. Resolution limits are expressed as a height, with room for sources up to 32:9, so ultrawide screens are not shrunk to fit a 16:9 box.
+
+The codec can only be set once the other side has answered: set earlier, it is lost without an error and the browser uses VP8. Unless the host picks one, it is the best codec that the graphics card can encode and the viewer can decode (AV1, H.265, H.264), then the best one on the processor (AV1, VP9, H.264). H.264 has several profiles and usually only High runs on the card.
+
+On Windows the encoder of the first graphics card in the system's order is used. The app registers itself for the high-performance card, the same setting as *Settings > Display > Graphics*, so on laptops with two cards the dedicated one comes first. A choice already made there is kept. Chromium keeps AV1 encoding on the card turned off on Windows, so there it is H.265 or H.264.
+
+`lib/content.ts` looks once a second at what is moving in the picture. Flat areas with sharp edges are windows and text, anything else is a game or a film, and the encoder is put in the matching mode. The wrong one leaves trails and blocks behind moving windows, or a blurry game. Viewers that relay the stream do the same.
 
 ## Chat
 

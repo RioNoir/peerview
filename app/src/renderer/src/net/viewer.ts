@@ -15,6 +15,7 @@ import {
 } from './protocol'
 import { CHAT_HISTORY, cleanChatText, type ChatMsg } from './chat'
 import { StreamPeerConnection } from './peer'
+import { followContent } from '../lib/content'
 import { applySendOptions, isQuality, type ViewerQuality } from './quality'
 import { derivePasswordKey, makeProof } from './proof'
 import { APP_ID, PUBLIC_STUN } from './config'
@@ -65,6 +66,9 @@ export class ViewerSession {
   private qualityAction: MessageAction<QualityMsg> | null = null
   /** quality each of our children asked for */
   private childQuality = new Map<string, ViewerQuality>()
+  /** relayed track whose content decides how it is encoded again */
+  private followed: MediaStreamTrack | null = null
+  private stopFollowing: (() => void) | null = null
 
   private chatSend: MessageAction<ChatSendMsg> | null = null
   private messages: ChatMsg[] = []
@@ -191,9 +195,15 @@ export class ViewerSession {
   }
 
   private applyChildQuality(child: string): void {
+    const track = this.current?.getVideoTracks()[0]
+    if (track && track !== this.followed) {
+      this.stopFollowing?.()
+      this.followed = track
+      this.stopFollowing = followContent(track)
+    }
     void applySendOptions(
       () => (this.children.has(child) ? this.room?.getPeers()[child]?.connection : null),
-      () => ({ quality: this.childQuality.get(child) ?? 'auto', codec: 'video/VP9', degradation: 'balanced' })
+      () => ({ quality: this.childQuality.get(child) ?? 'auto', degradation: 'balanced' })
     )
   }
 
@@ -205,6 +215,7 @@ export class ViewerSession {
   async leave(): Promise<void> {
     this.stopped = true
     if (this.timeout) clearTimeout(this.timeout)
+    this.stopFollowing?.()
     this.onStream(null)
     await this.room?.leave()
     this.room = null

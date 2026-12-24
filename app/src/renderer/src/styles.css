@@ -60,8 +60,10 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 
 /* Panels */
 .panel { padding: 16px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
-.panel.left { width: 260px; flex-shrink: 0; border-right: 1px solid var(--line); }
-.panel.right { width: 290px; flex-shrink: 0; border-left: 1px solid var(--line); }
+.panel.left { width: clamp(290px, 25vw, 340px); flex-shrink: 0; border-right: 1px solid var(--line); }
+.panel.right { width: clamp(310px, 26vw, 370px); flex-shrink: 0; border-left: 1px solid var(--line); }
+/* Where scroll bars take space (Windows, Linux): thin, and always reserved so that opening a section moves nothing */
+.panel, .center-scroll { scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; scrollbar-gutter: stable; }
 .center { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .center-scroll { flex: 1; min-height: 0; padding: 16px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
 .stats-bar { flex-shrink: 0; display: flex; flex-wrap: wrap; gap: 4px 20px; padding: 9px 16px; border-top: 1px solid var(--line); background: var(--bar); font-family: var(--mono); font-size: 11px; color: var(--muted); }
@@ -143,6 +145,9 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 /* Modal dialogs */
 .modal-backdrop { position: fixed; inset: 0; background: rgba(5, 6, 8, 0.72); display: flex; align-items: center; justify-content: center; z-index: 10; }
 .modal { width: min(640px, calc(100% - 48px)); background: var(--bar); border: 1px solid var(--line-2); border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 16px; user-select: text; }
+.modal.confirm { width: min(420px, calc(100% - 48px)); margin: auto; color: var(--text); }
+.modal.confirm::backdrop { background: rgba(5, 6, 8, 0.72); }
+.modal.confirm p { margin: 0; color: var(--text-2); }
 .modal h2 { margin: 0; font-size: 20px; }
 .mode-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .mode-card { text-align: left; padding: 16px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--panel); display: flex; flex-direction: column; gap: 6px; color: var(--muted); }

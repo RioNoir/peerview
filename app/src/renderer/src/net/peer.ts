@@ -4,12 +4,18 @@
  * Browsers treat WebRTC audio as a phone call: unless both sides advertise
  * otherwise in the SDP, Opus is sent in mono at about 32 kbps, which makes music
  * and game audio sound metallic. Video starts at 300 kbps and takes many seconds
- * to climb. Neither has a JavaScript API, so the descriptions are adjusted here.
+ * to climb, probing the line only up to the default limit for the picture size
+ * (2.5 Mbps at 1080p). Neither has a JavaScript API, so the descriptions are adjusted here.
  */
 
 /** Opus target for the mixed program audio (stereo, transparent for music). */
 export const AUDIO_KBPS = 256
 const VIDEO_START_KBPS = 2500
+/**
+ * Highest bitrate the app offers, with some room. Announced from the start so that the first probes
+ * measure the real line: otherwise it takes 10 to 30 seconds to reach the chosen bitrate, full of blocks.
+ */
+const VIDEO_MAX_KBPS = 60000
 /** Extra buffering on the receiving side: hides network jitter, which would otherwise be heard as time-stretching. */
 const JITTER_BUFFER_MS = 150
 
@@ -37,9 +43,9 @@ export function tuneAudio(sdp: string): string {
   )
 }
 
-/** Only meaningful on the remote description: tells our own encoder where to start. */
-function tuneVideoStart(sdp: string): string {
-  return payloadTypes(sdp, 'VP8|VP9|H264|AV1').reduce((s, pt) => setFmtp(s, pt, { 'x-google-start-bitrate': VIDEO_START_KBPS }), sdp)
+/** Only meaningful on the remote description: tells our own encoder where to start and how far it may go. */
+function tuneVideo(sdp: string): string {
+  return payloadTypes(sdp, 'VP8|VP9|H264|H265|AV1').reduce((s, pt) => setFmtp(s, pt, { 'x-google-start-bitrate': VIDEO_START_KBPS, 'x-google-max-bitrate': VIDEO_MAX_KBPS }), sdp)
 }
 
 export class StreamPeerConnection extends RTCPeerConnection {
@@ -70,6 +76,6 @@ export class StreamPeerConnection extends RTCPeerConnection {
 
   override setRemoteDescription(description: RTCSessionDescriptionInit): Promise<void> {
     if (!description.sdp) return super.setRemoteDescription(description)
-    return super.setRemoteDescription({ type: description.type, sdp: tuneVideoStart(tuneAudio(description.sdp)) })
+    return super.setRemoteDescription({ type: description.type, sdp: tuneVideo(tuneAudio(description.sdp)) })
   }
 }

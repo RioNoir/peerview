@@ -22,6 +22,10 @@ const TARGET: Record<ViewerQuality, { height: number; kbps: number; audioKbps: n
 /** Cap for a viewer relaying the stream: browsers would otherwise stop at about 2.5 Mbps. */
 const RELAY_MAX_KBPS = 10000
 
+/** Best first. A codec is only negotiated when the other side can decode it, and all of them can decode H.264. */
+const BEST_ON_GPU = ['video/AV1', 'video/H265', 'video/H264']
+const BEST_ON_CPU = ['video/AV1', 'video/VP9', 'video/H264']
+
 /** Widest aspect ratio a height limit should leave untouched (32:9 super ultrawide). */
 export const MAX_ASPECT = 32 / 9
 
@@ -44,21 +48,52 @@ export interface SendOptions {
   /** ceiling set by the sender */
   maxKbps?: number
   fps?: number
-  /** MIME type to prefer, if negotiated */
+  /** MIME type to prefer, if negotiated: otherwise the best one both sides support */
   codec?: string
+  /** where to encode, when there is a choice: on the graphics card unless told otherwise */
+  encoder?: 'gpu' | 'cpu'
   degradation?: 'balanced' | 'maintain-framerate' | 'maintain-resolution'
 }
 
+const sameType = (a: string, b?: string): boolean => a.toLowerCase() === b?.toLowerCase()
+
+/** Whether the graphics card encodes this codec. It depends on the profile too: H.264 High often is, Baseline is not. */
+async function onGpu(codec: RTCRtpCodec, track: MediaStreamTrack): Promise<boolean> {
+  const { width = 1920, height = 1080, frameRate = 60 } = track.getSettings()
+  const format = codec.sdpFmtpLine?.split(';').filter((p) => !p.startsWith('x-google-')) ?? []
+  try {
+    const info = await navigator.mediaCapabilities.encodingInfo({
+      type: 'webrtc',
+      video: { contentType: [codec.mimeType, ...format].join(';'), width, height, framerate: frameRate, bitrate: 10_000_000 }
+    })
+    return info.supported && info.powerEfficient
+  } catch {
+    return false // not every browser can tell
+  }
+}
+
+async function chooseCodec(codecs: RTCRtpCodec[], track: MediaStreamTrack, o: SendOptions): Promise<RTCRtpCodec | undefined> {
+  const ranked = (order: string[]): RTCRtpCodec[] =>
+    [...(o.codec ? [o.codec] : []), ...order].flatMap((type) => codecs.filter((c) => sameType(c.mimeType, type)))
+  const wantGpu = o.encoder !== 'cpu'
+  // A codec picked by hand wins over where it runs
+  const first = ranked(wantGpu ? BEST_ON_GPU : BEST_ON_CPU).filter((c) => !o.codec || sameType(c.mimeType, o.codec))
+  for (const c of first) if ((await onGpu(c, track)) === wantGpu) return c
+  return ranked(BEST_ON_CPU)[0]
+}
+
 async function applyVideo(sender: RTCRtpSender, o: SendOptions): Promise<void> {
+  // First, because parameters must be set right after being read
+  const codec = sender.track && (await chooseCodec(sender.getParameters().codecs, sender.track, o))
   const params = sender.getParameters() as SendParameters
-  const enc = params.encodings[0] as Encoding
+  const enc = params.encodings[0] as Encoding | undefined
+  if (!enc) return
   const target = TARGET[o.quality]
   const maxKbps = o.maxKbps ?? RELAY_MAX_KBPS
   enc.maxBitrate = (target ? Math.min(maxKbps, target.kbps) : maxKbps) * 1000
   if (o.fps) enc.maxFramerate = o.fps
   if (o.degradation) params.degradationPreference = o.degradation
-  const wanted = o.codec && params.codecs?.find((c) => c.mimeType.toLowerCase() === o.codec!.toLowerCase())
-  if (wanted) enc.codec = wanted
+  if (codec) enc.codec = codec
 
   // The encoder follows the source when its size changes (a resized window), keeping its proportions
   delete enc.scaleResolutionDownTo
@@ -88,7 +123,14 @@ async function applyAudio(sender: RTCRtpSender, quality: ViewerQuality): Promise
   await sender.setParameters(params).catch(() => undefined)
 }
 
-/** Applies the sending parameters of a connection, once negotiation has produced encodings. */
+const RETRY_MS = 100
+const MAX_ATTEMPTS = 100
+
+/**
+ * Applies the sending parameters of a connection. A track that was just added has no codecs until the
+ * other side answers, and a codec chosen before that is lost: the browser would silently use its first
+ * one, VP8. So the parameters are applied again as soon as the codecs are known.
+ */
 export async function applySendOptions(
   getPc: () => RTCPeerConnection | null | undefined,
   getOptions: () => SendOptions,
@@ -96,10 +138,11 @@ export async function applySendOptions(
 ): Promise<void> {
   const senders = getPc()?.getSenders() ?? []
   const video = senders.find((s) => s.track?.kind === 'video')
-  if (!video || video.getParameters().encodings.length === 0) {
-    if (attempt < 20) setTimeout(() => void applySendOptions(getPc, getOptions, attempt + 1), 500)
-    return
+  const { encodings, codecs } = video?.getParameters() ?? {}
+  if (!encodings?.length || !codecs?.length) {
+    if (attempt < MAX_ATTEMPTS) setTimeout(() => void applySendOptions(getPc, getOptions, attempt + 1), RETRY_MS)
   }
+  if (!video || !encodings?.length) return
   const options = getOptions()
   await applyVideo(video, options)
   const audio = senders.find((s) => s.track?.kind === 'audio')

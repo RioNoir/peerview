@@ -102,15 +102,25 @@ export function SourcePanel({ templates, waitingFor, source, resolutionLabel, ma
 
         <button className="disclosure" aria-expanded={advanced} onClick={() => setAdvanced(!advanced)}>
           {advanced ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
-          Advanced: codec, priority, cursor
+          Advanced: encoder, codec, priority
         </button>
         {advanced && (
           <>
+            <Segmented
+              label="Encode with"
+              value={video.encoder}
+              options={[
+                { value: 'gpu', label: 'Graphics card' },
+                { value: 'cpu', label: 'Processor' }
+              ]}
+              onChange={(v) => set('encoder', v)}
+            />
             <Select label="Codec" value={video.codec} options={CODECS.map((c) => ({ value: c.id, label: c.label }))} onChange={(v) => set('codec', v)} />
             <Segmented
               label="Priority"
               value={video.priority}
               options={[
+                { value: 'auto', label: 'Auto' },
                 { value: 'motion', label: 'Smoothness' },
                 { value: 'detail', label: 'Sharpness' }
               ]}

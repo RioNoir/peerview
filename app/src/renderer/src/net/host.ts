@@ -42,18 +42,23 @@ export interface ViewerInfo {
   /** who this viewer receives the stream from: null = the host */
   parent: string | null
   relaySlots: number
+  /** how the video sent to this viewer is encoded, once it is */
+  encoder?: string | null
   /** quality the viewer asked for */
   quality: ViewerQuality
 }
 
 type Listener = (viewers: ViewerInfo[]) => void
 
-const CODEC_MIME: Record<VideoSettings['codec'], string> = {
+const CODEC_MIME: Record<VideoSettings['codec'], string | undefined> = {
+  auto: undefined,
   VP9: 'video/VP9',
   H264: 'video/H264',
   AV1: 'video/AV1',
   VP8: 'video/VP8'
 }
+
+const CODEC_NAMES: Record<string, string> = { H264: 'H.264', H265: 'H.265' }
 
 /**
  * Host side: opens the room, checks who joins and sends the stream only to
@@ -374,7 +379,8 @@ export class HostSession {
         maxKbps: this.video.bitrate,
         fps: this.video.fps,
         codec: CODEC_MIME[this.video.codec],
-        degradation: this.video.priority === 'motion' ? 'balanced' : 'maintain-resolution'
+        encoder: this.video.encoder,
+        degradation: this.video.priority === 'detail' ? 'maintain-resolution' : 'balanced'
       })
     )
   }
@@ -388,11 +394,17 @@ export class HostSession {
       if (!pc) continue
       const stats = await pc.getStats()
       let bytes = 0
+      let encoder: string | null = null
       let rtt: number | null = null
       let relayed: boolean | null = null
       const candidates = new Map<string, string>()
       stats.forEach((s) => {
-        if (s.type === 'outbound-rtp' && s.kind === 'video') bytes += s.bytesSent ?? 0
+        if (s.type === 'outbound-rtp' && s.kind === 'video') {
+          bytes += s.bytesSent ?? 0
+          const name = stats.get(s.codecId)?.mimeType?.split('/')[1]
+          // On Windows the implementation ends with the name of the card's encoder, in brackets
+          if (name && s.framesEncoded) encoder = `${CODEC_NAMES[name] ?? name} on ${s.powerEfficientEncoder ? 'graphics card' : 'processor'}${s.encoderImplementation?.match(/ ?\(.+\)$/)?.[0] ?? ''}`
+        }
         if (s.type === 'local-candidate') candidates.set(s.id, s.candidateType)
       })
       stats.forEach((s) => {
@@ -405,8 +417,8 @@ export class HostSession {
       const last = this.lastBytes.get(v.peerId)
       this.lastBytes.set(v.peerId, { bytes, at: now })
       const kbps = last && bytes >= last.bytes ? Math.round(((bytes - last.bytes) * 8) / (now - last.at)) : null
-      if (v.rttMs !== rtt || v.kbps !== kbps || v.relayed !== relayed) {
-        Object.assign(v, { rttMs: rtt, kbps, relayed })
+      if (v.rttMs !== rtt || v.kbps !== kbps || v.relayed !== relayed || v.encoder !== encoder) {
+        Object.assign(v, { rttMs: rtt, kbps, relayed, encoder })
         changed = true
       }
     }

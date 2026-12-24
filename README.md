@@ -26,7 +26,8 @@
 - **Audio mixer**: system audio plus any number of microphones or audio inputs, each with volume, mute, level meter and local listening. Viewers hear 48 kHz stereo at up to 256 kbps.
 - **Webcam overlay**: put your webcam in any corner of the stream, in three sizes, rectangular or round.
 - **Chat**: host and viewers talk in the room, over the same encrypted peer-to-peer connections.
-- **Full video control**: resolution up to 4K, 15–120 fps, bitrate per viewer, codec (VP9, H.264, AV1, VP8), smoothness vs sharpness, quality presets.
+- **Full video control**: resolution up to 4K, 15–120 fps, bitrate per viewer, codec, smoothness vs sharpness, quality presets.
+- **Encoded on the graphics card**: the dedicated one when there is one, or on the processor if you prefer. The bar at the bottom shows what is being used.
 - **True source preview**: the preview is your local source, not the re-streamed feed. Pop it out in its own window or go fullscreen.
 - **Viewer player**: controls over the video that hide by themselves, quality menu, picture in picture, keyboard shortcuts (K pause, M mute, F fullscreen, C chat) and optional image enhancement on the viewer's graphics card.
 - **Remembers your setup**: source, audio inputs, quality, webcam and room settings come back at the next launch, and named templates save and reapply all of them.

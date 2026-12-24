@@ -1,6 +1,8 @@
 export type ResolutionId = 'source' | '2160' | '1440' | '1080' | '720' | '480'
-export type Priority = 'motion' | 'detail'
-export type Codec = 'VP9' | 'H264' | 'AV1' | 'VP8'
+/** auto = follows what is on screen */
+export type Priority = 'auto' | 'motion' | 'detail'
+/** auto = the best one each viewer can play */
+export type Codec = 'auto' | 'VP9' | 'H264' | 'AV1' | 'VP8'
 
 export interface VideoSettings {
   resolution: ResolutionId
@@ -9,6 +11,8 @@ export interface VideoSettings {
   bitrate: number
   codec: Codec
   priority: Priority
+  /** where to encode, when there is a choice */
+  encoder: 'gpu' | 'cpu'
   showCursor: boolean
 }
 
@@ -24,9 +28,10 @@ export const RESOLUTIONS: { id: ResolutionId; label: string; width?: number; hei
 export const FPS_OPTIONS = [15, 24, 30, 60, 120]
 export const BITRATE_OPTIONS = [1000, 2500, 4000, 6000, 8000, 12000, 20000, 30000, 50000]
 export const CODECS: { id: Codec; label: string }[] = [
-  { id: 'VP9', label: 'VP9 (recommended)' },
-  { id: 'H264', label: 'H.264 (hardware)' },
-  { id: 'AV1', label: 'AV1 (more efficient, more CPU)' },
+  { id: 'auto', label: 'Automatic (recommended)' },
+  { id: 'VP9', label: 'VP9' },
+  { id: 'H264', label: 'H.264' },
+  { id: 'AV1', label: 'AV1' },
   { id: 'VP8', label: 'VP8 (best compatibility)' }
 ]
 
@@ -34,8 +39,9 @@ export const DEFAULT_VIDEO: VideoSettings = {
   resolution: '1080',
   fps: 60,
   bitrate: 12000,
-  codec: 'VP9',
-  priority: 'motion',
+  codec: 'auto',
+  priority: 'auto',
+  encoder: 'gpu',
   showCursor: true
 }
 
@@ -43,9 +49,9 @@ export type PresetId = 'text' | 'balanced' | 'gaming' | 'max'
 
 export const PRESETS: { id: PresetId; label: string; settings: Pick<VideoSettings, 'resolution' | 'fps' | 'bitrate' | 'priority'> }[] = [
   { id: 'text', label: 'Text', settings: { resolution: 'source', fps: 15, bitrate: 6000, priority: 'detail' } },
-  { id: 'balanced', label: 'Balanced', settings: { resolution: '1080', fps: 30, bitrate: 8000, priority: 'motion' } },
-  { id: 'gaming', label: 'Gaming', settings: { resolution: '1080', fps: 60, bitrate: 12000, priority: 'motion' } },
-  { id: 'max', label: 'Max', settings: { resolution: 'source', fps: 60, bitrate: 30000, priority: 'motion' } }
+  { id: 'balanced', label: 'Balanced', settings: { resolution: '1080', fps: 30, bitrate: 8000, priority: 'auto' } },
+  { id: 'gaming', label: 'Gaming', settings: { resolution: '1080', fps: 60, bitrate: 12000, priority: 'auto' } },
+  { id: 'max', label: 'Max', settings: { resolution: 'source', fps: 60, bitrate: 30000, priority: 'auto' } }
 ]
 
 /** The preset that matches the current settings, if any. */

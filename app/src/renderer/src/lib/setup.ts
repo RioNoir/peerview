@@ -24,6 +24,8 @@ export interface MicInput {
  * The room password is never part of it, only the fact that there was one.
  */
 export interface StreamSetup {
+  /** which defaults it was made with */
+  rev: number
   source: SavedSource | null
   sourceAudio: boolean
   video: VideoSettings
@@ -46,7 +48,11 @@ const SETUP_KEY = 'peerview.setup'
 const TEMPLATES_KEY = 'peerview.templates'
 const OLD_ROOM_KEY = 'peerview.roomSettings'
 
+/** 2: codec and priority became automatic. */
+export const SETUP_REV = 2
+
 const DEFAULT_SETUP: StreamSetup = {
+  rev: SETUP_REV,
   source: null,
   sourceAudio: true,
   video: DEFAULT_VIDEO,
@@ -67,13 +73,20 @@ function read(key: string): unknown {
   }
 }
 
+/** Up to 0.2.0 everyone had VP9 and smoothness, which leave trails behind moving windows. */
+function withoutOldDefaults(v?: Partial<VideoSettings>): Partial<VideoSettings> | undefined {
+  if (!v) return v
+  return { ...v, ...(v.codec === 'VP9' && { codec: 'auto' }), ...(v.priority === 'motion' && { priority: 'auto' }) }
+}
+
 /** Fills in what is missing, so setups saved by other versions keep working. */
 function complete(raw: unknown): StreamSetup {
   const s = (raw && typeof raw === 'object' ? raw : {}) as Partial<StreamSetup>
   return {
     ...DEFAULT_SETUP,
     ...s,
-    video: { ...DEFAULT_VIDEO, ...s.video },
+    rev: SETUP_REV,
+    video: { ...DEFAULT_VIDEO, ...(s.rev ? s.video : withoutOldDefaults(s.video)) },
     overlay: { ...DEFAULT_SETUP.overlay, ...s.overlay },
     room: { ...DEFAULT_SETUP.room, ...s.room },
     mics: s.mics?.length ? s.mics : DEFAULT_SETUP.mics

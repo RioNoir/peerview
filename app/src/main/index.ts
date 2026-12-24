@@ -1,4 +1,5 @@
-import { app, BrowserWindow, nativeImage, powerSaveBlocker, desktopCapturer, ipcMain, session, shell, systemPreferences } from 'electron'
+import { app, BrowserWindow, dialog, nativeImage, powerSaveBlocker, desktopCapturer, ipcMain, session, shell, systemPreferences } from 'electron'
+import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import { release } from 'node:os'
 import type { DesktopSource, PermissionsStatus, PermissionState, SystemInfo } from '@shared/types'
@@ -13,6 +14,78 @@ let awakeId: number | null = null
 // Without these, Chromium lowers the priority of a covered or minimized window (EcoQoS on Windows)
 app.commandLine.appendSwitch('disable-renderer-backgrounding')
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
+
+function setAwake(on: boolean): void {
+  if (on && awakeId === null) awakeId = powerSaveBlocker.start('prevent-app-suspension')
+  else if (!on && awakeId !== null) {
+    powerSaveBlocker.stop(awakeId)
+    awakeId = null
+  }
+}
+
+/** Closing the window ends the stream for everyone: while live, ask first. */
+function confirmClose(win: BrowserWindow): void {
+  let asking = false
+  let confirmed = false
+  let quitting = false
+  const onQuit = (): void => {
+    quitting = true
+  }
+  app.on('before-quit', onQuit)
+  win.on('close', (event) => {
+    const quit = quitting
+    quitting = false
+    if (awakeId === null || confirmed) return
+    event.preventDefault()
+    if (asking) return
+    asking = true
+    if (win.isMinimized()) win.restore()
+    win.show()
+    // Not the sync version, which would freeze the stream while the question is open
+    void dialog
+      .showMessageBox(win, {
+        type: 'warning',
+        message: 'You are live. Close Peerview?',
+        detail: 'The stream will end and everyone watching will be disconnected.',
+        buttons: ['Keep streaming', 'End stream and close'],
+        defaultId: 0,
+        cancelId: 0,
+        noLink: true
+      })
+      .then(({ response }) => {
+        asking = false
+        if (response !== 1 || win.isDestroyed()) return
+        confirmed = true
+        if (quit) app.quit()
+        else win.close()
+      })
+  })
+  // The page is gone, and the stream with it
+  win.webContents.on('render-process-gone', () => setAwake(false))
+  win.on('closed', () => {
+    app.off('before-quit', onQuit)
+    setAwake(false)
+  })
+}
+
+/**
+ * Laptops with two graphics cards run apps on the integrated one unless told otherwise, video encoding included.
+ * This is the same per-app choice as Windows Settings > Display > Graphics, where it can be changed: one already made is kept.
+ */
+function preferDedicatedGpu(): void {
+  if (process.platform !== 'win32' || !app.isPackaged) return
+  const key = 'HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences'
+  const run = (...args: string[]): boolean => {
+    try {
+      execFileSync('reg.exe', args, { stdio: 'ignore', windowsHide: true, timeout: 2000 })
+      return true
+    } catch {
+      return false
+    }
+  }
+  if (run('query', key, '/v', process.execPath)) return
+  run('add', key, '/v', process.execPath, '/t', 'REG_SZ', '/d', 'GpuPreference=2;', '/f')
+}
 
 function findLink(argv: string[]): string | null {
   return argv.find((a) => a.startsWith('peerview://')) ?? null
@@ -66,6 +139,7 @@ function createWindow(): BrowserWindow {
   })
 
   win.once('ready-to-show', () => win.show())
+  confirmClose(win)
 
   // External links open in the system browser, never inside the app
   win.webContents.setWindowOpenHandler(({ url, frameName }) => {
@@ -152,13 +226,7 @@ function registerIpc(): void {
       }))
   })
 
-  ipcMain.on('live:set', (_e, live: boolean) => {
-    if (live && awakeId === null) awakeId = powerSaveBlocker.start('prevent-app-suspension')
-    else if (!live && awakeId !== null) {
-      powerSaveBlocker.stop(awakeId)
-      awakeId = null
-    }
-  })
+  ipcMain.on('live:set', (_e, live: boolean) => setAwake(Boolean(live)))
 
   ipcMain.handle('link:take', () => {
     const l = pendingLink
@@ -199,6 +267,9 @@ function registerIpc(): void {
     await shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?${anchor}`)
   })
 }
+
+// Before the graphics process starts, which reads it only once
+preferDedicatedGpu()
 
 // Separate profile (development/testing only): allows two instances on the same machine
 const profile = process.env['PEERVIEW_PROFILE']
