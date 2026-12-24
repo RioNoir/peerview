@@ -29,6 +29,8 @@ export interface PeerviewApi {
   systemInfo(): Promise<SystemInfo>
   permissions(): Promise<PermissionsStatus>
   openPrivacySettings(pane: 'screen' | 'camera' | 'microphone'): Promise<void>
+  /** Tells the main process a stream is live, so the OS does not suspend the app. */
+  setLive(live: boolean): void
   /** peerview:// link the app was opened with, if any (consumed on read). */
   takePendingLink(): Promise<string | null>
   onDeepLink(fn: (url: string) => void): () => void

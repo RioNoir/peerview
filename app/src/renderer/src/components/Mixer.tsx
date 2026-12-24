@@ -1,5 +1,6 @@
 import { Headphones, Mic, Plus, Volume2, VolumeX, X } from 'lucide-react'
 import { SectionTitle, Select, Switch } from './ui'
+import { MIC_MODES, type MicMode } from '../lib/capture'
 
 export interface ChannelView {
   id: string
@@ -11,6 +12,7 @@ export interface ChannelView {
   removable?: boolean
   active: boolean
   hint?: string
+  micMode?: MicMode
   toggle?: { label: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }
 }
 
@@ -24,6 +26,7 @@ interface Props {
   onGain: (id: string, db: number) => void
   onMute: (id: string, muted: boolean) => void
   onDevice: (id: string, deviceId: string) => void
+  onMicMode: (id: string, mode: MicMode) => void
   onRemove: (id: string) => void
   onAdd: () => void
 }
@@ -102,6 +105,9 @@ export function Mixer(p: Props): React.JSX.Element {
                   onChange={(v) => p.onDevice(ch.id, v)}
                 />
               ) : null}
+              {ch.micMode && ch.active && (
+                <Select ariaLabel={`Sound type for ${ch.label}`} value={ch.micMode} options={MIC_MODES} onChange={(v) => p.onMicMode(ch.id, v)} />
+              )}
               {ch.toggle && (
                 <Switch label={ch.toggle.label} checked={ch.toggle.checked} disabled={ch.toggle.disabled} onChange={ch.toggle.onChange} />
               )}

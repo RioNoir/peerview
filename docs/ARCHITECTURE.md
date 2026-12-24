@@ -18,7 +18,7 @@ Peerview is a desktop app (macOS, Windows, Linux) that streams a screen, a singl
 
 ## Delivering the stream to viewers
 
-WebRTC is point-to-point: without a server every viewer has its own connection, and the browser encodes and sends the video once per connection. The host's upload bandwidth and CPU grow with the number of viewers (about 6 Mbps per viewer at 1080p60).
+WebRTC is point-to-point: without a server every viewer has its own connection, and the browser encodes and sends the video once per connection. The host's upload bandwidth and CPU grow with the number of viewers (up to 12 Mbps per viewer at 1080p60 with the default settings; WebRTC lowers it when the connection cannot keep up).
 
 To avoid a fixed limit:
 
@@ -40,8 +40,24 @@ To avoid a fixed limit:
 - Screens and windows: `desktopCapturer` + `setDisplayMediaRequestHandler` in the main process, with the source picked in Peerview's own UI.
 - System audio: `audio: 'loopback'`. macOS requires 14.2+ (CoreAudio Tap) and the `NSAudioCaptureUsageDescription` key. Single-app audio is not natively available in Electron and will need a native module per OS.
 - Webcam and microphone: `getUserMedia`.
-- Mixer: Web Audio API (gain and level meter per input), a single outgoing audio track.
-- The preview shows the local source stream, not the stream viewers receive.
+- Mixer: Web Audio API at 48 kHz (gain and level meter per input, a limiter on the sum), a single outgoing audio track. Inputs are captured without call-style processing; noise reduction is a choice per microphone.
+- Webcam overlay: `lib/overlay.ts` draws the webcam on the source in a worker (insertable streams) and produces a normal video track, so viewers and relays receive a single stream.
+- The app disables Chromium's background throttling: the host window is usually behind what is being streamed.
+- The preview shows the local picture (source plus webcam overlay), not the encoded stream viewers receive.
+
+## Media quality
+
+`net/peer.ts` wraps `RTCPeerConnection` for both sides:
+
+- Opus defaults to a mono phone call at about 32 kbps. The session descriptions ask for stereo at 256 kbps instead. **Both** sides must do it: the sender's encoder and the viewer's decoder each read their own setting.
+- The video encoder starts at 2.5 Mbps instead of 300 kbps, so the first seconds are not blurry.
+- Viewers keep a 150 ms jitter buffer: a little more delay in exchange for no audible time-stretching.
+
+`net/quality.ts` applies bitrate, codec and the viewer's quality choice per connection. Resolution limits are expressed as a height, with room for sources up to 32:9, so ultrawide screens are not shrunk to fit a 16:9 box.
+
+## Chat
+
+Viewers send messages to the host only. The host accepts them from admitted viewers, limits their rate, adds the author's name and distributes them, with the last 100 messages sent to whoever joins later. Viewers accept chat only from the host, so nobody can write under another name. Nothing is stored after the stream ends.
 
 ## Viewers
 

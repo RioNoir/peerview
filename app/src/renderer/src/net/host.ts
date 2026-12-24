@@ -2,6 +2,7 @@ import { joinRoom, type MessageAction, type RequestAction, type Room } from 'try
 import {
   ACTIONS,
   cleanName,
+  type ChatSendMsg,
   type HelloMsg,
   type JoinRequest,
   type JoinResponse,
@@ -10,7 +11,9 @@ import {
   type RouteMsg,
   type StatusMsg
 } from './protocol'
-import { applyQuality, isQuality, type ViewerQuality } from './quality'
+import { applySendOptions, isQuality, type ViewerQuality } from './quality'
+import { CHAT_HISTORY, RateLimiter, cleanChatText, type ChatMsg } from './chat'
+import { StreamPeerConnection } from './peer'
 import { checkProof, derivePasswordKey } from './proof'
 import { APP_ID, iceServers, relayUrls, type NetworkConfig } from './config'
 import { randomToken, type Invite } from './invite'
@@ -71,6 +74,11 @@ export class HostSession {
   private statsTimer: ReturnType<typeof setInterval> | null = null
   private lastBytes = new Map<string, { bytes: number; at: number }>()
   private selfPeerId = ''
+  private chat!: MessageAction<ChatMsg>
+  private messages: ChatMsg[] = []
+  private chatLimit = new RateLimiter()
+
+  onChat: (messages: ChatMsg[]) => void = () => undefined
 
   constructor(
     private invite: Invite,
@@ -88,6 +96,7 @@ export class HostSession {
         password: this.invite.k,
         identity: await hostIdentity(),
         rtcConfig: { iceServers: iceServers(this.network) },
+        rtcPolyfill: StreamPeerConnection,
         relayConfig: relayUrls(this.network) ? { urls: relayUrls(this.network) } : undefined
       },
       this.invite.r
@@ -107,6 +116,15 @@ export class HostSession {
       if (v.state === 'watching' && v.parent === null) void this.applyEncoding(v.peerId)
     })
 
+    this.chat = room.makeAction<ChatMsg>(ACTIONS.chat)
+    const chatSend: MessageAction<ChatSendMsg> = room.makeAction<ChatSendMsg>(ACTIONS.chatSend)
+    // Everyone in the room is connected, even who is still waiting: only admitted viewers can talk
+    chatSend.onMessage((msg, ctx) => {
+      const v = this.viewers.get(ctx.peerId)
+      if (v?.state !== 'watching' || !this.chatLimit.allow(ctx.peerId)) return
+      this.postChat(ctx.peerId, v.name, msg.text, false)
+    })
+
     this.selfPeerId = (await room.getSelf()).peerId
 
     room.onPeerJoin(({ peerId }) => {
@@ -116,6 +134,7 @@ export class HostSession {
       this.detach(peerId)
       this.viewers.delete(peerId)
       this.lastBytes.delete(peerId)
+      this.chatLimit.forget(peerId)
       this.emit()
     })
     this.join.onRequest((req, ctx) => this.handleJoin(req, ctx.peerId, ctx.userId))
@@ -152,6 +171,7 @@ export class HostSession {
     v.state = 'watching'
     this.emit()
     await this.status.send({ status: 'accepted', reason: null }, { target: peerId })
+    this.sendChatHistory(peerId)
     await this.place(peerId)
   }
 
@@ -199,13 +219,40 @@ export class HostSession {
     this.emit()
   }
 
+  get peerId(): string {
+    return this.selfPeerId
+  }
+
+  /** Chat message written by the host. */
+  sendChat(text: string): void {
+    if (this.room) this.postChat(this.selfPeerId, 'Host', text, true)
+  }
+
+  private postChat(from: string, name: string, rawText: unknown, host: boolean): void {
+    const text = cleanChatText(rawText)
+    if (!text) return
+    const msg: ChatMsg = { id: randomToken(9), from, name, text, at: Date.now(), host }
+    this.messages = [...this.messages, msg].slice(-CHAT_HISTORY)
+    this.onChat(this.messages)
+    const target = this.list()
+      .filter((v) => v.state === 'watching')
+      .map((v) => v.peerId)
+    if (target.length) void this.chat.send(msg, { target }).catch(() => undefined)
+  }
+
+  /** What was said before this viewer came in. */
+  private sendChatHistory(peerId: string): void {
+    for (const msg of this.messages) void this.chat.send(msg, { target: peerId }).catch(() => undefined)
+  }
+
   private helloMsg(): HelloMsg {
     return {
       v: 1,
       roomName: this.settings.roomName,
       requiresPassword: Boolean(this.settings.password),
       requireApproval: this.settings.requireApproval,
-      salt: this.salt
+      salt: this.salt,
+      chat: true
     }
   }
 
@@ -239,7 +286,10 @@ export class HostSession {
     this.emit()
     if (viewer.state === 'pending') return { status: 'pending', reason: null }
     // the stream starts right after the response
-    setTimeout(() => void this.place(peerId), 0)
+    setTimeout(() => {
+      this.sendChatHistory(peerId)
+      void this.place(peerId)
+    }, 0)
     return { status: 'accepted', reason: null }
   }
 
@@ -315,35 +365,18 @@ export class HostSession {
     }
   }
 
-  private videoSender(peerId: string): RTCRtpSender | null {
-    const pc = this.room?.getPeers()[peerId]?.connection
-    return pc?.getSenders().find((s) => s.track?.kind === 'video') ?? null
-  }
-
-  /** Applies bitrate, fps, codec and priority to a viewer's connection. */
-  private async applyEncoding(peerId: string, attempt = 0): Promise<void> {
-    const sender = this.videoSender(peerId)
-    const params = sender?.getParameters()
-    if (!sender || !params || params.encodings.length === 0) {
-      // negotiation not finished yet: retry shortly
-      if (attempt < 20) setTimeout(() => void this.applyEncoding(peerId, attempt + 1), 500)
-      return
-    }
-    const enc = params.encodings[0]
-    enc.maxFramerate = this.video.fps
-    const sourceHeight = this.stream.getVideoTracks()[0]?.getSettings().height ?? 1080
-    applyQuality(enc, this.viewers.get(peerId)?.quality ?? 'auto', sourceHeight, this.video.bitrate)
-    const wanted = params.codecs?.find((c) => c.mimeType.toLowerCase() === CODEC_MIME[this.video.codec].toLowerCase())
-    if (wanted) (enc as RTCRtpEncodingParameters & { codec?: RTCRtpCodec }).codec = wanted
-    ;(params as RTCRtpSendParameters & { degradationPreference?: string }).degradationPreference =
-      this.video.priority === 'motion' ? 'maintain-framerate' : 'maintain-resolution'
-    try {
-      await sender.setParameters(params)
-    } catch {
-      // codec not negotiated with this viewer: retry without changing it
-      delete (enc as { codec?: unknown }).codec
-      await sender.setParameters(params).catch(() => undefined)
-    }
+  /** Applies bitrate, fps, codec, priority and the viewer's quality to its connection. */
+  private applyEncoding(peerId: string): Promise<void> {
+    return applySendOptions(
+      () => this.room?.getPeers()[peerId]?.connection,
+      () => ({
+        quality: this.viewers.get(peerId)?.quality ?? 'auto',
+        maxKbps: this.video.bitrate,
+        fps: this.video.fps,
+        codec: CODEC_MIME[this.video.codec],
+        degradation: this.video.priority === 'motion' ? 'balanced' : 'maintain-resolution'
+      })
+    )
   }
 
   private async collectStats(): Promise<void> {

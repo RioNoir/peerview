@@ -1,8 +1,10 @@
 import { useState } from 'react'
-import { Check, ChevronDown, ChevronRight, Copy, Radio, RefreshCw, Settings2, Square, Users, X } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, Copy, MessageSquare, Radio, RefreshCw, Settings2, Square, Users, X } from 'lucide-react'
 import { appLink, webLink, type Invite } from '../net/invite'
 import type { HostRoomSettings, ViewerInfo } from '../net/host'
 import { SectionTitle, Switch } from './ui'
+import { Chat, useUnread } from './Chat'
+import type { ChatMsg } from '../net/chat'
 import { qualityLabel } from '../net/quality'
 
 interface Props {
@@ -21,6 +23,9 @@ interface Props {
   uploadHint: string
   networkLabel: string
   webBase: string
+  messages: ChatMsg[]
+  selfId: string
+  onChat: (text: string) => void
 }
 
 function NumberRow({ label, value, onChange, hint }: { label: string; value: number; onChange: (v: number) => void; hint: string }): React.JSX.Element {
@@ -36,6 +41,8 @@ function NumberRow({ label, value, onChange, hint }: { label: string; value: num
 }
 
 export function RoomPanel(p: Props): React.JSX.Element {
+  const [tab, setTab] = useState<'room' | 'chat'>('room')
+  const unread = useUnread(p.messages, p.selfId, tab === 'chat')
   const [linkType, setLinkType] = useState<'app' | 'web'>('app')
   const [copied, setCopied] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
@@ -74,6 +81,30 @@ export function RoomPanel(p: Props): React.JSX.Element {
         </button>
       )}
       <div className="stats">{p.canStart || p.live ? p.uploadHint : 'Choose a source to start.'}</div>
+
+      <div className="panel-tabs" role="tablist" aria-label="Room and chat">
+        <button role="tab" aria-selected={tab === 'room'} className={tab === 'room' ? 'active' : ''} onClick={() => setTab('room')}>
+          <Users size={14} aria-hidden="true" />
+          Room
+          {pending.length > 0 && <span className="badge">{pending.length}</span>}
+        </button>
+        <button role="tab" aria-selected={tab === 'chat'} className={tab === 'chat' ? 'active' : ''} onClick={() => setTab('chat')}>
+          <MessageSquare size={14} aria-hidden="true" />
+          Chat
+          {unread > 0 && <span className="badge">{unread}</span>}
+        </button>
+      </div>
+
+      {tab === 'chat' ? (
+        <Chat
+          messages={p.messages}
+          selfId={p.selfId}
+          disabled={!p.live}
+          empty={p.live ? 'No messages yet.' : 'The chat opens when you go live.'}
+          onSend={p.onChat}
+        />
+      ) : (
+        <>
 
       {/* Invite: one line with copy */}
       <div className="invite">
@@ -181,6 +212,8 @@ export function RoomPanel(p: Props): React.JSX.Element {
 
       <div style={{ flex: 1 }} />
       <span className="note footer-note">Network: {p.networkLabel}</span>
+        </>
+      )}
     </aside>
   )
 }

@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { ViewerSession, describeEnd, type ViewerState } from '../net/viewer'
 import type { Invite } from '../net/invite'
-import { ArrowLeft, Clock, Loader2, Lock, LogIn, LogOut, Maximize, Minimize, Volume1, Volume2, VolumeX } from 'lucide-react'
+import { ArrowLeft, Clock, Loader2, Lock, LogIn, LogOut, Maximize, MessageSquare, Minimize, Volume1, Volume2, VolumeX } from 'lucide-react'
 import { BrandMark } from './Brand'
 import { Select } from './ui'
+import { Chat, useUnread } from './Chat'
+import { FittedVideo } from './FittedVideo'
+import type { ChatMsg } from '../net/chat'
 import { QUALITY_OPTIONS, type ViewerQuality } from '../net/quality'
 
 interface Props {
@@ -21,6 +24,10 @@ export function ViewerScreen({ invite, name, onLeave }: Props): React.JSX.Elemen
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [password, setPassword] = useState('')
   const [info, setInfo] = useState('')
+  /** null = the host's version has no chat */
+  const [messages, setMessages] = useState<ChatMsg[] | null>(null)
+  const [selfId, setSelfId] = useState('')
+  const [chatOpen, setChatOpen] = useState(() => (localStorage.getItem('peerview.chat') ?? (window.innerWidth >= 900 ? 'open' : 'closed')) === 'open')
   const sessionRef = useRef<ViewerSession | null>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
@@ -29,6 +36,10 @@ export function ViewerScreen({ invite, name, onLeave }: Props): React.JSX.Elemen
     const s = new ViewerSession(invite, name)
     s.onState = setState
     s.onStream = setStream
+    s.onChat = (list, id) => {
+      setMessages(list)
+      setSelfId(id)
+    }
     sessionRef.current = s
     void s.start()
     const saved = localStorage.getItem('peerview.quality') as ViewerQuality | null
@@ -37,7 +48,6 @@ export function ViewerScreen({ invite, name, onLeave }: Props): React.JSX.Elemen
   }, [invite, name])
 
   useEffect(() => {
-    if (videoRef.current) videoRef.current.srcObject = stream
     if (!stream) return
     const t = setInterval(() => {
       const s = stream.getVideoTracks()[0]?.getSettings()
@@ -64,6 +74,14 @@ export function ViewerScreen({ invite, name, onLeave }: Props): React.JSX.Elemen
     else void stageRef.current?.requestFullscreen()
   }
   const VolumeIcon = muted || volume === 0 ? VolumeX : volume < 0.5 ? Volume1 : Volume2
+
+  const watching = state.kind === 'watching'
+  const showChat = watching && messages !== null && chatOpen
+  const unread = useUnread(messages ?? [], selfId, showChat && !isFullscreen)
+  const toggleChat = (): void => {
+    setChatOpen(!chatOpen)
+    localStorage.setItem('peerview.chat', chatOpen ? 'closed' : 'open')
+  }
 
   const title = 'roomName' in state ? state.roomName : 'Stream'
 
@@ -109,6 +127,13 @@ export function ViewerScreen({ invite, name, onLeave }: Props): React.JSX.Elemen
             }}
           />
         </div>
+        {watching && messages !== null && (
+          <button className={`btn chat-toggle${chatOpen ? ' active' : ''}`} onClick={toggleChat} aria-pressed={chatOpen}>
+            <MessageSquare size={15} aria-hidden="true" />
+            Chat
+            {unread > 0 && <span className="badge">{unread}</span>}
+          </button>
+        )}
         <button className="btn" onClick={toggleFullscreen} disabled={!stream}>
           {isFullscreen ? <Minimize size={15} aria-hidden="true" /> : <Maximize size={15} aria-hidden="true" />}
           {isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
@@ -118,8 +143,9 @@ export function ViewerScreen({ invite, name, onLeave }: Props): React.JSX.Elemen
           Leave
         </button>
       </div>
+      <div className="viewer-body">
       <div className="viewer-stage" ref={stageRef} onDoubleClick={toggleFullscreen}>
-        <video ref={videoRef} autoPlay playsInline />
+        <FittedVideo stream={stream} videoRef={videoRef} />
         {state.kind !== 'watching' || !stream ? (
           <div className="preview-empty">
             {state.kind === 'connecting' && (
@@ -174,6 +200,12 @@ export function ViewerScreen({ invite, name, onLeave }: Props): React.JSX.Elemen
             )}
           </div>
         ) : null}
+      </div>
+      {showChat && (
+        <aside className="viewer-chat" aria-label="Chat">
+          <Chat messages={messages} selfId={selfId} empty="No messages yet. Say hi!" onSend={(t) => sessionRef.current?.sendChat(t)} />
+        </aside>
+      )}
       </div>
     </div>
   )

@@ -23,7 +23,9 @@
 ## Features
 
 - **Share anything**: an entire screen, a single application window or a webcam / capture device.
-- **Audio mixer**: system audio plus any number of microphones or audio inputs, each with volume, mute, level meter and local listening.
+- **Audio mixer**: system audio plus any number of microphones or audio inputs, each with volume, mute, level meter and local listening. Viewers hear 48 kHz stereo at up to 256 kbps.
+- **Webcam overlay**: put your webcam in any corner of the stream, in three sizes.
+- **Chat**: host and viewers talk in the room, over the same encrypted peer-to-peer connections.
 - **Full video control**: resolution up to 4K, 15–120 fps, bitrate per viewer, codec (VP9, H.264, AV1, VP8), smoothness vs sharpness, quality presets.
 - **True source preview**: the preview is your local source, not the re-streamed feed. Pop it out in its own window or go fullscreen.
 - **Invite links**: viewers join from the desktop app (`peerview://`) or from any browser.
@@ -52,7 +54,7 @@ Peerview needs **Screen & System Audio Recording** (System Settings › Privacy 
 
 1. **Choose how to connect** on first launch: **Cloud** (public relays, nothing to install) or **Selfhosted** (your own server, see below).
 2. **Pick a source** with *Change source*: a screen, a window or a webcam. Turn on *Also share system audio* if you want viewers to hear your computer.
-3. **Tune quality** with a preset (Text, Balanced, Gaming) or set resolution, frame rate and bitrate yourself.
+3. **Tune quality** with a preset (Text, Balanced, Gaming, Max) or set resolution, frame rate and bitrate yourself.
 4. **Add audio inputs** in the mixer and set their levels. Use the headphones button to listen to an input locally.
 5. **Go live**, then **Copy link** and send it. Choose *App* for people who have Peerview, *Browser* for everyone else.
 6. **Manage the room**: accept or reject join requests, remove viewers, and set a password or limit under *Room settings*.

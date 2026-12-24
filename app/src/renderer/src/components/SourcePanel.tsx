@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { AppWindow, ArrowLeftRight, Camera, ChevronDown, ChevronRight, Monitor, SlidersHorizontal } from 'lucide-react'
 import { BITRATE_OPTIONS, CODECS, PRESETS, RESOLUTIONS, formatBitrate, matchPreset, type VideoSettings } from '../lib/settings'
 import type { SelectedSource } from './SourcePicker'
@@ -12,12 +12,14 @@ interface Props {
   onChangeSource: () => void
   video: VideoSettings
   onVideo: (v: VideoSettings) => void
+  /** shown between the source and the video quality */
+  overlay: ReactNode
 }
 
 const KIND_LABEL = { screen: 'Entire screen', window: 'Application window', camera: 'Camera' } as const
 const KIND_ICON = { screen: Monitor, window: AppWindow, camera: Camera } as const
 
-export function SourcePanel({ source, resolutionLabel, maxSize, onChangeSource, video, onVideo }: Props): React.JSX.Element {
+export function SourcePanel({ source, resolutionLabel, maxSize, onChangeSource, video, onVideo, overlay }: Props): React.JSX.Element {
   const [advanced, setAdvanced] = useState(false)
   const set = <K extends keyof VideoSettings>(key: K, value: VideoSettings[K]): void => onVideo({ ...video, [key]: value })
   const KindIcon = source ? KIND_ICON[source.kind] : Monitor
@@ -41,6 +43,8 @@ export function SourcePanel({ source, resolutionLabel, maxSize, onChangeSource, 
           {source ? 'Change source' : 'Choose source'}
         </button>
       </div>
+
+      {overlay}
 
       <SectionTitle icon={SlidersHorizontal}>Video quality</SectionTitle>
       <Segmented

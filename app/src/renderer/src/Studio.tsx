@@ -8,7 +8,10 @@ import { Preview } from './components/Preview'
 import { Mixer, type ChannelView } from './components/Mixer'
 import { RoomPanel } from './components/RoomPanel'
 import { AudioMixer } from './lib/audioMixer'
-import { applyVideoSettings, videoCapabilities, captureCamera, captureDesktop, captureMicrophone, listDevices, stopStream } from './lib/capture'
+import { OverlayPanel } from './components/OverlayPanel'
+import { OverlayCompositor, loadOverlaySettings, saveOverlaySettings, type OverlaySettings } from './lib/overlay'
+import type { ChatMsg } from './net/chat'
+import { applyVideoSettings, videoCapabilities, captureCamera, captureDesktop, captureMicrophone, captureOverlayCamera, type MicMode, listDevices, stopStream } from './lib/capture'
 import { formatBitrate, loadVideoSettings, saveVideoSettings, type VideoSettings } from './lib/settings'
 import { loadRoomKeys, newRoomKeys } from './lib/room'
 import { HostSession, type HostRoomSettings, type ViewerInfo } from './net/host'
@@ -19,6 +22,7 @@ import { WEB_VIEWER_BASE, type Invite } from './net/invite'
 interface MicInput {
   id: string
   deviceId: string
+  mode: MicMode
 }
 
 function describeError(err: unknown): string {
@@ -66,7 +70,7 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
   const [error, setError] = useState<string | null>(null)
   const [sourceAudio, setSourceAudio] = useState(true)
   const [sourceHasAudio, setSourceHasAudio] = useState(false)
-  const [mics, setMics] = useState<MicInput[]>([{ id: 'mic-1', deviceId: '' }])
+  const [mics, setMics] = useState<MicInput[]>([{ id: 'mic-1', deviceId: '', mode: 'voice' }])
   const [gains, setGains] = useState<Record<string, number>>({})
   const [mutes, setMutes] = useState<Record<string, boolean>>({})
   const [monitors, setMonitors] = useState<Record<string, boolean>>({})
@@ -80,6 +84,15 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
   const [now, setNow] = useState(Date.now())
   const [viewers, setViewers] = useState<ViewerInfo[]>([])
   const hostRef = useRef<HostSession | null>(null)
+  const [messages, setMessages] = useState<ChatMsg[]>([])
+  const [selfId, setSelfId] = useState('')
+  const [overlay, setOverlay] = useState<OverlaySettings>(loadOverlaySettings)
+  const [overlayOn, setOverlayOn] = useState(false)
+  const [overlayError, setOverlayError] = useState<string | null>(null)
+  const [overlayCam, setOverlayCam] = useState<MediaStream | null>(null)
+  /** what viewers see: the source, or the source with the webcam on top */
+  const [program, setProgram] = useState<MediaStream | null>(null)
+  const compositorRef = useRef<OverlayCompositor | null>(null)
 
   const mixerRef = useRef<AudioMixer | null>(null)
   const micStreams = useRef(new Map<string, MediaStream>())
@@ -161,6 +174,66 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
     }
   }, [sys, kind, selectedId, sourceAudio, systemAudio, video.showCursor, refreshDevices])
 
+  // Webcam overlay: any camera except the one already used as the source
+  const overlayCameras = useMemo(
+    () => devices.cameras.filter((c) => !(kind === 'camera' && c.deviceId === selectedId)),
+    [devices.cameras, kind, selectedId]
+  )
+  const overlayId = (overlayCameras.find((c) => c.deviceId === overlay.deviceId) ?? overlayCameras[0])?.deviceId ?? null
+  useEffect(() => {
+    if (!overlayOn || overlayId === null) return
+    let cancelled = false
+    let current: MediaStream | null = null
+    setOverlayError(null)
+    captureOverlayCamera(overlayId)
+      .then((s) => {
+        if (cancelled) return stopStream(s)
+        current = s
+        setOverlayCam(s)
+        s.getVideoTracks()[0].onended = () => !cancelled && setOverlayOn(false)
+        void refreshDevices()
+      })
+      .catch((e) => {
+        if (cancelled) return
+        setOverlayError(describeError(e))
+        setOverlayOn(false)
+      })
+    return () => {
+      cancelled = true
+      stopStream(current)
+      setOverlayCam(null)
+    }
+  }, [overlayOn, overlayId, refreshDevices])
+
+  const overlayRef = useRef(overlay)
+  overlayRef.current = overlay
+  useEffect(() => {
+    const source = stream?.getVideoTracks()[0]
+    const cam = overlayCam?.getVideoTracks()[0]
+    if (!source || !cam) {
+      setProgram(stream)
+      return
+    }
+    const compositor = new OverlayCompositor(source, cam, { corner: overlayRef.current.corner, size: overlayRef.current.size })
+    compositorRef.current = compositor
+    setProgram(new MediaStream([compositor.track]))
+    return () => {
+      compositorRef.current = null
+      compositor.close()
+    }
+  }, [stream, overlayCam])
+
+  useEffect(() => {
+    saveOverlaySettings(overlay)
+    compositorRef.current?.setLayout({ corner: overlay.corner, size: overlay.size })
+  }, [overlay])
+
+  // The composited track is a new one: it needs the encoder hint too
+  useEffect(() => {
+    const track = program?.getVideoTracks()[0]
+    if (track) track.contentHint = video.priority === 'motion' ? 'motion' : 'detail'
+  }, [program, video.priority])
+
   // Source audio into the mixer
   useEffect(() => {
     const mixer = mixerRef.current
@@ -194,15 +267,15 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
   }, [mics])
 
   const setMicDevice = useCallback(
-    async (id: string, deviceId: string) => {
-      setMics((list) => list.map((m) => (m.id === id ? { ...m, deviceId } : m)))
+    async (id: string, deviceId: string, mode: MicMode) => {
+      setMics((list) => list.map((m) => (m.id === id ? { ...m, deviceId, mode } : m)))
       const mixer = mixerRef.current
       stopStream(micStreams.current.get(id) ?? null)
       micStreams.current.delete(id)
       mixer?.setInput(id, null)
       if (!deviceId) return
       try {
-        const s = await captureMicrophone(deviceId)
+        const s = await captureMicrophone(deviceId, mode)
         micStreams.current.set(id, s)
         mixer?.setInput(id, s)
         mixer?.setGainDb(id, gains[id] ?? 0)
@@ -228,7 +301,7 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
     setMonitors((m) => ({ ...m, [id]: on }))
     mixerRef.current?.setMonitor(id, on)
   }
-  const addMic = (): void => setMics((list) => [...list, { id: `mic-${Date.now()}`, deviceId: '' }])
+  const addMic = (): void => setMics((list) => [...list, { id: `mic-${Date.now()}`, deviceId: '', mode: 'voice' }])
   const removeMic = (id: string): void => {
     stopStream(micStreams.current.get(id) ?? null)
     micStreams.current.delete(id)
@@ -247,11 +320,11 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
 
   // Outgoing stream: source video + mixer output, a single audio track
   const outgoing = useMemo(() => {
-    const v = stream?.getVideoTracks()[0]
+    const v = program?.getVideoTracks()[0]
     const mixer = mixerRef.current
     if (!v || !mixer) return null
     return new MediaStream([v, mixer.outputTrack])
-  }, [stream])
+  }, [program])
 
   useEffect(() => {
     if (outgoing && hostRef.current) void hostRef.current.replaceStream(outgoing)
@@ -279,7 +352,10 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
       const session = new HostSession(invite, network, roomSettings, outgoing, video)
       hostRef.current = session
       session.onChange(setViewers)
+      setMessages([])
+      session.onChat = setMessages
       await session.start()
+      setSelfId(session.peerId)
       setLive(true)
       setLiveSince(Date.now())
       setNow(Date.now())
@@ -298,6 +374,11 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
     setViewers([])
     await session?.stop()
   }
+
+  useEffect(() => {
+    window.peerview.setLive(live)
+    return () => window.peerview.setLive(false)
+  }, [live])
 
   // Window closing: notify viewers
   useEffect(() => () => void hostRef.current?.stop(), [])
@@ -330,6 +411,7 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
         icon: 'mic',
         devices: devices.mics,
         deviceId: m.deviceId,
+        micMode: m.mode,
         removable: i > 0,
         active: Boolean(m.deviceId)
       })
@@ -393,9 +475,19 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
           }}
           video={video}
           onVideo={setVideo}
+          overlay={
+            <OverlayPanel
+              cameras={overlayCameras}
+              settings={{ ...overlay, deviceId: overlayId ?? '' }}
+              enabled={overlayOn && overlayId !== null}
+              error={overlayError}
+              onEnabled={setOverlayOn}
+              onSettings={setOverlay}
+            />
+          }
         />
         <main className="center">
-          <Preview stream={stream} loading={loading} error={error} />
+          <Preview stream={program} loading={loading} error={error} />
           <Mixer
             channels={channels}
             levels={levels}
@@ -405,7 +497,8 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
             onMonitor={onMonitor}
             onGain={onGain}
             onMute={onMute}
-            onDevice={(id, d) => void setMicDevice(id, d)}
+            onDevice={(id, d) => void setMicDevice(id, d, mics.find((m) => m.id === id)?.mode ?? 'voice')}
+            onMicMode={(id, mode) => void setMicDevice(id, mics.find((m) => m.id === id)?.deviceId ?? '', mode)}
             onRemove={removeMic}
             onAdd={addMic}
           />
@@ -425,6 +518,9 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
           onDeny={(id) => void hostRef.current?.deny(id)}
           uploadHint={uploadHint}
           networkLabel={network.mode === 'cloud' ? 'Cloud (public relays)' : 'Selfhosted'}
+          messages={messages}
+          selfId={selfId}
+          onChat={(t) => hostRef.current?.sendChat(t)}
           webBase={webBase(network, WEB_VIEWER_BASE)}
         />
       </div>

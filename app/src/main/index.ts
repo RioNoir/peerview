@@ -1,4 +1,4 @@
-import { app, BrowserWindow, nativeImage, desktopCapturer, ipcMain, session, shell, systemPreferences } from 'electron'
+import { app, BrowserWindow, nativeImage, powerSaveBlocker, desktopCapturer, ipcMain, session, shell, systemPreferences } from 'electron'
 import { join } from 'node:path'
 import { release } from 'node:os'
 import type { DesktopSource, PermissionsStatus, PermissionState, SystemInfo } from '@shared/types'
@@ -7,6 +7,12 @@ import type { DesktopSource, PermissionsStatus, PermissionState, SystemInfo } fr
 let pendingCapture: { sourceId: string; withAudio: boolean } | null = null
 /** peerview:// link received before the window was ready. */
 let pendingLink: string | null = null
+/** keeps the OS from suspending the app while it is live */
+let awakeId: number | null = null
+
+// Without these, Chromium lowers the priority of a covered or minimized window (EcoQoS on Windows)
+app.commandLine.appendSwitch('disable-renderer-backgrounding')
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
 
 function findLink(argv: string[]): string | null {
   return argv.find((a) => a.startsWith('peerview://')) ?? null
@@ -53,7 +59,9 @@ function createWindow(): BrowserWindow {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
       sandbox: true,
-      nodeIntegration: false
+      nodeIntegration: false,
+      // The host is usually behind the game or app being streamed: audio and encoding must keep full speed
+      backgroundThrottling: false
     }
   })
 
@@ -142,6 +150,14 @@ function registerIpc(): void {
         thumbnail: s.thumbnail.isEmpty() ? '' : s.thumbnail.toDataURL(),
         appIcon: s.appIcon && !s.appIcon.isEmpty() ? s.appIcon.toDataURL() : null
       }))
+  })
+
+  ipcMain.on('live:set', (_e, live: boolean) => {
+    if (live && awakeId === null) awakeId = powerSaveBlocker.start('prevent-app-suspension')
+    else if (!live && awakeId !== null) {
+      powerSaveBlocker.stop(awakeId)
+      awakeId = null
+    }
   })
 
   ipcMain.handle('link:take', () => {

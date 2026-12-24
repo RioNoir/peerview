@@ -92,7 +92,10 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   position: relative; width: 100%; aspect-ratio: 16 / 9; background: #0a0c0f;
   border: 1px solid var(--line-2); border-radius: 8px; overflow: hidden;
 }
-.preview-wrap video { width: 100%; height: 100%; object-fit: contain; display: block; }
+/* The preview keeps 16:9 but never outgrows the window: on wide windows the height is the limit */
+.preview-wrap { max-height: max(260px, calc(100vh - 330px)); }
+.fitted { width: 100%; height: 100%; container-type: size; display: flex; align-items: center; justify-content: center; }
+.fitted video { height: auto; max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
 .preview-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--muted); text-align: center; padding: 24px; }
 .preview-badge { position: absolute; right: 12px; top: 12px; padding: 4px 8px; border-radius: 4px; background: rgba(14, 16, 19, 0.85); color: var(--muted); font-size: 11px; }
 .tag { padding: 2px 8px; border-radius: 4px; background: #1b2027; font-family: var(--mono); font-size: 11px; color: var(--muted); text-transform: none; letter-spacing: 0; font-weight: 400; }
@@ -153,8 +156,11 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .viewer-bar.mac { padding-left: 84px; }
 .viewer-bar .spacer { flex: 1; }
 .viewer-bar button, .viewer-bar input, .viewer-bar label { -webkit-app-region: no-drag; }
-.viewer-stage { flex: 1; position: relative; min-height: 0; background: #000; }
-.viewer-stage video { width: 100%; height: 100%; object-fit: contain; display: block; }
+.viewer-body { flex: 1; min-height: 0; display: flex; }
+.viewer-stage { flex: 1; min-width: 0; position: relative; min-height: 0; background: #000; }
+.viewer-chat { width: 320px; flex-shrink: 0; display: flex; flex-direction: column; padding: 12px; background: var(--bar); border-left: 1px solid var(--line); }
+.btn.chat-toggle.active { color: var(--accent); border-color: var(--accent-line); background: var(--accent-bg); }
+.badge { min-width: 18px; padding: 1px 5px; border-radius: 9px; background: var(--live); color: #fff; font-size: 11px; font-weight: 600; text-align: center; }
 .password-form { display: flex; flex-direction: column; gap: 10px; width: 320px; text-align: left; }
 .titlebar .icon-btn { width: 32px; height: 32px; }
 
@@ -290,3 +296,33 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 
 .viewer-bar .quality .select { height: 34px; width: 104px; }
 .viewer-bar .quality, .viewer-bar .quality select { -webkit-app-region: no-drag; }
+
+/* Room / chat tabs in the right panel */
+.panel-tabs { display: flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line-2); }
+.panel-tabs button { flex: 1; height: 32px; display: flex; align-items: center; justify-content: center; gap: 6px; border: none; border-radius: 6px; background: transparent; color: var(--muted); }
+.panel-tabs button:hover { color: var(--text); }
+.panel-tabs button.active { background: var(--accent-bg); color: var(--accent); font-weight: 600; }
+
+/* Chat */
+.chat { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.panel > .chat { flex-shrink: 1; min-height: 160px; }
+.chat-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; user-select: text; }
+.chat-empty { margin: auto; color: var(--muted); font-size: 12px; text-align: center; }
+.chat-msg p { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+.chat-meta { display: flex; align-items: baseline; gap: 8px; }
+.chat-meta strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+.chat-msg.mine .chat-meta strong { color: var(--ok); }
+.chat-msg .chat-meta strong.host { color: var(--accent); }
+.chat-meta time { flex-shrink: 0; color: var(--muted); font-size: 11px; }
+.chat-form { display: flex; gap: 6px; }
+.chat-form .input { flex: 1; min-width: 0; }
+.chat-form .btn { width: 40px; height: 36px; padding: 0; }
+
+/* Webcam overlay position */
+.corner-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; aspect-ratio: 16 / 9; padding: 6px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--bg); }
+.corner-grid button { width: 60%; height: 80%; padding: 0; border-radius: 5px; border: 1px dashed #3a414b; background: transparent; }
+.corner-grid button:hover { border-color: var(--muted); }
+.corner-grid button.active { border: 1px solid var(--accent); background: var(--accent-bg); }
+.corner-grid .top-right, .corner-grid .bottom-right { justify-self: end; }
+.corner-grid .bottom-left, .corner-grid .bottom-right { align-self: end; }
+.preview-wrap:fullscreen { max-height: none; }

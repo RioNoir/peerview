@@ -7,6 +7,7 @@ const api: PeerviewApi = {
   systemInfo: () => ipcRenderer.invoke('system:info'),
   permissions: () => ipcRenderer.invoke('system:permissions'),
   openPrivacySettings: (pane) => ipcRenderer.invoke('system:open-privacy', pane),
+  setLive: (live) => ipcRenderer.send('live:set', live),
   takePendingLink: () => ipcRenderer.invoke('link:take'),
   onDeepLink: (fn) => {
     const handler = (_e: Electron.IpcRendererEvent, url: string): void => fn(url)

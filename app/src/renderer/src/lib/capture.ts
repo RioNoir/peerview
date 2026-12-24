@@ -1,4 +1,5 @@
 import { RESOLUTIONS, type VideoSettings } from './settings'
+import { MAX_ASPECT } from '../net/quality'
 
 export type CaptureKind = 'desktop' | 'camera'
 
@@ -14,9 +15,10 @@ function sizeConstraints(settings: VideoSettings, kind: CaptureKind = 'desktop')
     }
   }
   const c: MediaTrackConstraints = { frameRate: { ideal: settings.fps, max: settings.fps } }
-  if (res?.width && res.height) {
-    // max keeps the source aspect ratio without upscaling
-    c.width = { max: res.width }
+  if (res?.height) {
+    // max keeps the source aspect ratio without upscaling. The height sets the resolution:
+    // an ultrawide source at 1080p is 2580×1080, not squeezed into 1920×804.
+    c.width = { max: Math.round(res.height * MAX_ASPECT) }
     c.height = { max: res.height }
   }
   return c
@@ -29,6 +31,9 @@ export function videoCapabilities(stream: MediaStream | null): { width: number; 
   if (!caps?.width?.max || !caps.height?.max) return null
   return { width: caps.width.max, height: caps.height.max, fps: Math.round(caps.frameRate?.max ?? 0) }
 }
+
+/** No call-style processing: it is made for speech and ruins everything else. */
+const RAW_AUDIO: MediaTrackConstraints = { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
 
 export interface CaptureResult {
   stream: MediaStream
@@ -48,7 +53,7 @@ export async function captureDesktop(
 
   const attempt = async (audio: boolean): Promise<MediaStream> => {
     await window.peerview.prepareCapture(sourceId, audio)
-    return navigator.mediaDevices.getDisplayMedia({ video, audio })
+    return navigator.mediaDevices.getDisplayMedia({ video, audio: audio ? RAW_AUDIO : false })
   }
 
   let stream: MediaStream
@@ -70,19 +75,37 @@ export async function captureCamera(
 ): Promise<CaptureResult> {
   const stream = await navigator.mediaDevices.getUserMedia({
     video: { deviceId: { exact: deviceId }, ...sizeConstraints(settings, 'camera') },
-    audio: audioDeviceId ? { deviceId: { exact: audioDeviceId } } : false
+    audio: audioDeviceId ? { deviceId: { exact: audioDeviceId }, ...RAW_AUDIO } : false
   })
   applyHint(stream, settings)
   return { stream, hasAudio: stream.getAudioTracks().length > 0 }
 }
 
-export async function captureMicrophone(deviceId: string): Promise<MediaStream> {
+export type MicMode = 'voice' | 'clean' | 'stereo'
+
+export const MIC_MODES: { value: MicMode; label: string }[] = [
+  { value: 'voice', label: 'Voice, natural' },
+  { value: 'clean', label: 'Voice, noise reduction' },
+  { value: 'stereo', label: 'Music or line-in, stereo' }
+]
+
+/** Webcam shown over the stream: a small picture, so a light mode is enough. */
+export function captureOverlayCamera(deviceId: string): Promise<MediaStream> {
+  return navigator.mediaDevices.getUserMedia({
+    video: { deviceId: { exact: deviceId }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
+    audio: false
+  })
+}
+
+export async function captureMicrophone(deviceId: string, mode: MicMode): Promise<MediaStream> {
   return navigator.mediaDevices.getUserMedia({
     audio: {
       deviceId: deviceId === 'default' ? undefined : { exact: deviceId },
-      echoCancellation: true,
-      noiseSuppression: true,
-      autoGainControl: false
+      echoCancellation: mode === 'clean',
+      noiseSuppression: mode === 'clean',
+      autoGainControl: false,
+      // mono plays a voice in the center even when the interface has it on one channel only
+      channelCount: { ideal: mode === 'stereo' ? 2 : 1 }
     },
     video: false
   })

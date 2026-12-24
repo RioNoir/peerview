@@ -1,7 +1,9 @@
 import { createUserIdentity, joinRoom, type MessageAction, type RequestAction, type Room } from 'trystero'
 import {
   ACTIONS,
+  cleanName,
   DEFAULT_RELAY_SLOTS,
+  type ChatSendMsg,
   type DenyReason,
   type HelloMsg,
   type JoinRequest,
@@ -11,7 +13,9 @@ import {
   type RouteMsg,
   type StatusMsg
 } from './protocol'
-import { applySenderQuality, isQuality, type ViewerQuality } from './quality'
+import { CHAT_HISTORY, cleanChatText, type ChatMsg } from './chat'
+import { StreamPeerConnection } from './peer'
+import { applySendOptions, isQuality, type ViewerQuality } from './quality'
 import { derivePasswordKey, makeProof } from './proof'
 import { APP_ID, PUBLIC_STUN } from './config'
 import type { Invite } from './invite'
@@ -62,6 +66,12 @@ export class ViewerSession {
   /** quality each of our children asked for */
   private childQuality = new Map<string, ViewerQuality>()
 
+  private chatSend: MessageAction<ChatSendMsg> | null = null
+  private messages: ChatMsg[] = []
+  private selfPeerId = ''
+
+  /** null until the host proves it supports chat */
+  onChat: (messages: ChatMsg[] | null, selfId: string) => void = () => undefined
   onState: (s: ViewerState) => void = () => undefined
   onStream: (s: MediaStream | null) => void = () => undefined
 
@@ -80,6 +90,7 @@ export class ViewerSession {
         password: this.invite.k,
         identity,
         rtcConfig: { iceServers: PUBLIC_STUN },
+        rtcPolyfill: StreamPeerConnection,
         relayConfig: this.invite.s ? { urls: this.invite.s } : undefined
       },
       this.invite.r
@@ -94,6 +105,7 @@ export class ViewerSession {
       if (ctx.userId !== this.invite.h) return
       this.hostPeerId = ctx.peerId
       this.hello = msg
+      this.onChat(msg.chat === true ? this.messages : null, this.selfPeerId)
       if (this.timeout) clearTimeout(this.timeout)
       if (this.state.kind === 'connecting' || (this.state.kind === 'password' && !msg.requiresPassword)) void this.requestJoin()
     })
@@ -110,6 +122,16 @@ export class ViewerSession {
       this.childQuality.set(ctx.peerId, msg.quality)
       this.applyChildQuality(ctx.peerId)
     })
+    this.chatSend = room.makeAction<ChatSendMsg>(ACTIONS.chatSend)
+    const chat: MessageAction<ChatMsg> = room.makeAction<ChatMsg>(ACTIONS.chat)
+    // Only the host distributes messages, so nobody can write under another name
+    chat.onMessage((msg, ctx) => {
+      if (ctx.userId !== this.invite.h || this.messages.some((m) => m.id === msg.id)) return
+      const clean: ChatMsg = { ...msg, name: cleanName(msg.name), text: cleanChatText(msg.text), at: Number(msg.at) || Date.now(), host: msg.host === true }
+      this.messages = [...this.messages, clean].sort((a, b) => a.at - b.at).slice(-CHAT_HISTORY)
+      this.onChat(this.messages, this.selfPeerId)
+    })
+    void room.getSelf().then((self) => (this.selfPeerId = self.peerId))
     const route: MessageAction<RouteMsg> = room.makeAction<RouteMsg>(ACTIONS.route)
     const relay: MessageAction<RelayMsg> = room.makeAction<RelayMsg>(ACTIONS.relay)
 
@@ -150,6 +172,12 @@ export class ViewerSession {
     }, 30_000)
   }
 
+  sendChat(text: string): void {
+    const clean = cleanChatText(text)
+    if (!clean || !this.hostPeerId || this.state.kind !== 'watching') return
+    void this.chatSend?.send({ text: clean }, { target: this.hostPeerId }).catch(() => undefined)
+  }
+
   /** Asks our sender (host or relaying viewer) for a different quality; the host is told too. */
   setQuality(q: ViewerQuality): void {
     this.quality = q
@@ -163,10 +191,10 @@ export class ViewerSession {
   }
 
   private applyChildQuality(child: string): void {
-    const q = this.childQuality.get(child)
-    if (!q || !this.room) return
-    const height = this.current?.getVideoTracks()[0]?.getSettings().height ?? 1080
-    void applySenderQuality(this.room.getPeers()[child]?.connection, q, height)
+    void applySendOptions(
+      () => (this.children.has(child) ? this.room?.getPeers()[child]?.connection : null),
+      () => ({ quality: this.childQuality.get(child) ?? 'auto', codec: 'video/VP9', degradation: 'balanced' })
+    )
   }
 
   submitPassword(pw: string): void {

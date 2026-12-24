@@ -16,9 +16,27 @@ interface Channel {
 }
 
 export class AudioMixer {
-  private ctx = new AudioContext({ latencyHint: 'interactive' })
+  /**
+   * 48 kHz matches Opus, so nothing is resampled on the way out. The 40 ms buffer
+   * replaces the 5 ms default, which crackles as soon as a game or the video
+   * encoder keeps the CPU busy.
+   */
+  private ctx = new AudioContext({ latencyHint: 0.04, sampleRate: 48000 })
   private out = this.ctx.createMediaStreamDestination()
+  /** catches peaks when the sum of the inputs would clip */
+  private limiter = this.ctx.createDynamicsCompressor()
   private channels = new Map<string, Channel>()
+
+  constructor() {
+    this.limiter.threshold.value = -2
+    this.limiter.knee.value = 0
+    this.limiter.ratio.value = 20
+    this.limiter.attack.value = 0.002
+    this.limiter.release.value = 0.1
+    this.limiter.connect(this.out)
+    // Full-band program audio, not speech
+    this.outputTrack.contentHint = 'music'
+  }
 
   get outputTrack(): MediaStreamTrack {
     return this.out.stream.getAudioTracks()[0]
@@ -36,7 +54,7 @@ export class AudioMixer {
     const monitor = this.ctx.createGain()
     monitor.gain.value = 0
     gain.connect(analyser)
-    gain.connect(this.out)
+    gain.connect(this.limiter)
     gain.connect(monitor)
     monitor.connect(this.ctx.destination)
     this.channels.set(id, {

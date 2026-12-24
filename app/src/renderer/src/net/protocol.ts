@@ -7,6 +7,8 @@ export interface HelloMsg {
   requiresPassword: boolean
   requireApproval: boolean
   salt: string
+  /** the host supports chat (absent in older versions) */
+  chat: boolean
 }
 
 export interface JoinRequest {
@@ -52,13 +54,21 @@ export const ACTIONS = {
   status: 'pv-status',
   route: 'pv-route',
   relay: 'pv-relay',
-  quality: 'pv-quality'
+  quality: 'pv-quality',
+  chatSend: 'pv-chat-send',
+  chat: 'pv-chat'
 }
 
 /** viewer → its sender (host or relaying viewer) and host: preferred quality */
 export interface QualityMsg {
   [key: string]: string
   quality: string
+}
+
+/** viewer → host: a chat message to distribute */
+export interface ChatSendMsg {
+  [key: string]: string
+  text: string
 }
 
 export const DEFAULT_RELAY_SLOTS = 2 as const

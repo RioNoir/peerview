@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ExternalLink, Maximize, Radio } from 'lucide-react'
 import { SectionTitle } from './ui'
+import { FittedVideo } from './FittedVideo'
 
 interface Props {
   stream: MediaStream | null
@@ -15,9 +16,6 @@ export function Preview({ stream, loading, error }: Props): React.JSX.Element {
   const [info, setInfo] = useState('')
 
   useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    el.srcObject = stream
     if (!stream) {
       setInfo('')
       return
@@ -25,7 +23,8 @@ export function Preview({ stream, loading, error }: Props): React.JSX.Element {
     const track = stream.getVideoTracks()[0]
     const update = (): void => {
       const s = track?.getSettings()
-      if (s?.width && s.height) setInfo(`${s.width}×${s.height} · ${Math.round(s.frameRate ?? 0)} fps`)
+      const v = ref.current
+      if (v?.videoWidth) setInfo(`${v.videoWidth}×${v.videoHeight}${s?.frameRate ? ` · ${Math.round(s.frameRate)} fps` : ''}`)
     }
     update()
     const t = setInterval(update, 1000)
@@ -88,7 +87,7 @@ export function Preview({ stream, loading, error }: Props): React.JSX.Element {
       </SectionTitle>
       <div className="preview-wrap" ref={wrapRef} onDoubleClick={() => stream && fullscreen()}>
         {/* muted: the preview never plays audio, to avoid feedback */}
-        <video ref={ref} autoPlay muted playsInline />
+        <FittedVideo stream={stream} videoRef={ref} muted />
         {!stream && (
           <div className="preview-empty">
             {error ? (
