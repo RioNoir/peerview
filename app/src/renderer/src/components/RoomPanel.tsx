@@ -23,8 +23,6 @@ interface Props {
   viewers: ViewerInfo[]
   onApprove: (peerId: string) => void
   onDeny: (peerId: string) => void
-  uploadHint: string
-  networkLabel: string
   webBase: string
   messages: ChatMsg[]
   selfId: string
@@ -100,7 +98,7 @@ export function RoomPanel(p: Props): React.JSX.Element {
           {p.starting ? 'Starting…' : 'Go live'}
         </button>
       )}
-      <div className="stats">{p.canStart || p.live ? p.uploadHint : 'Choose a source to start.'}</div>
+      {!p.canStart && !p.live && <span className="note">Choose a source to start.</span>}
 
       <div className="panel-tabs" role="tablist" aria-label="Room and chat">
         <button role="tab" aria-selected={tab === 'room'} className={tab === 'room' ? 'active' : ''} onClick={() => setTab('room')}>
@@ -222,8 +220,6 @@ export function RoomPanel(p: Props): React.JSX.Element {
       </CollapsibleSection>
       {!showViewers && requests}
 
-      <div style={{ flex: 1 }} />
-      <span className="note footer-note">Network: {p.networkLabel}</span>
         </>
       )}
     </aside>

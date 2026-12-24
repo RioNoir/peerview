@@ -10,6 +10,7 @@ import { RoomPanel } from './components/RoomPanel'
 import { AudioMixer } from './lib/audioMixer'
 import { OverlayPanel } from './components/OverlayPanel'
 import { OverlayCompositor, overlayLayout, type OverlaySettings } from './lib/overlay'
+import { StatsBar } from './components/StatsBar'
 import { TemplateBar } from './components/TemplateBar'
 import {
   findDevice,
@@ -525,11 +526,20 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
   const showScreenBanner = sys?.platform === 'darwin' && kind !== 'camera' && perm && perm.screen !== 'granted'
   const watchingCount = viewers.filter((v) => v.state === 'watching').length
   const sentKbps = viewers.reduce((sum, v) => sum + (v.kbps ?? 0), 0)
-  const uploadHint = live
-    ? `Current upload: ${formatBitrate(sentKbps)}\nExpected max: ${formatBitrate(video.bitrate * Math.max(1, watchingCount))}`
-    : `Bandwidth per viewer: ${formatBitrate(video.bitrate)}${
-        roomSettings.maxViewers ? `\nWith ${roomSettings.maxViewers} viewers: ${formatBitrate(video.bitrate * roomSettings.maxViewers)}` : ''
-      }`
+  const stats = [
+    ...(live
+      ? [
+          { label: 'Upload', value: formatBitrate(sentKbps < 1000 ? sentKbps : Math.round(sentKbps / 100) * 100) },
+          { label: 'Expected max', value: formatBitrate(video.bitrate * Math.max(1, watchingCount)) }
+        ]
+      : [
+          { label: 'Per viewer', value: formatBitrate(video.bitrate) },
+          ...(roomSettings.maxViewers
+            ? [{ label: `With ${roomSettings.maxViewers} viewers`, value: formatBitrate(video.bitrate * roomSettings.maxViewers) }]
+            : [])
+        ]),
+    { label: 'Network', value: network.mode === 'cloud' ? 'Cloud (public relays)' : 'Selfhosted' }
+  ]
 
   return (
     <div className="app">
@@ -613,26 +623,29 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
           }
         />
         <main className="center">
-          <Preview
-            stream={program}
-            loading={loading}
-            error={error}
-            waitingFor={wanted && sourceMissing ? wanted.name : null}
-          />
-          <Mixer
-            channels={channels}
-            levels={levels}
-            gains={gains}
-            mutes={mutes}
-            monitors={monitors}
-            onMonitor={onMonitor}
-            onGain={onGain}
-            onMute={onMute}
-            onDevice={(id, deviceId) => updateMic(id, { deviceId, label: devices.mics.find((d) => d.deviceId === deviceId)?.label ?? '' })}
-            onMicMode={(id, mode) => updateMic(id, { mode })}
-            onRemove={removeMic}
-            onAdd={addMic}
-          />
+          <div className="center-scroll">
+            <Preview
+              stream={program}
+              loading={loading}
+              error={error}
+              waitingFor={wanted && sourceMissing ? wanted.name : null}
+            />
+            <Mixer
+              channels={channels}
+              levels={levels}
+              gains={gains}
+              mutes={mutes}
+              monitors={monitors}
+              onMonitor={onMonitor}
+              onGain={onGain}
+              onMute={onMute}
+              onDevice={(id, deviceId) => updateMic(id, { deviceId, label: devices.mics.find((d) => d.deviceId === deviceId)?.label ?? '' })}
+              onMicMode={(id, mode) => updateMic(id, { mode })}
+              onRemove={removeMic}
+              onAdd={addMic}
+            />
+          </div>
+          <StatsBar live={live} stats={stats} />
         </main>
         <RoomPanel
           invite={invite}
@@ -652,8 +665,6 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
           viewers={viewers}
           onApprove={(id) => void hostRef.current?.approve(id)}
           onDeny={(id) => void hostRef.current?.deny(id)}
-          uploadHint={uploadHint}
-          networkLabel={network.mode === 'cloud' ? 'Cloud (public relays)' : 'Selfhosted'}
           messages={messages}
           selfId={selfId}
           onChat={(t) => hostRef.current?.sendChat(t)}
