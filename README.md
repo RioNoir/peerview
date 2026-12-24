@@ -24,7 +24,7 @@
 
 - **Share anything**: an entire screen, a single application window or a webcam / capture device.
 - **Audio mixer**: system audio plus any number of microphones or audio inputs, each with volume, mute, level meter and local listening. Viewers hear 48 kHz stereo at up to 256 kbps.
-- **Webcam overlay**: put your webcam in any corner of the stream, in three sizes.
+- **Webcam overlay**: put your webcam in any corner of the stream, in three sizes, rectangular or round.
 - **Chat**: host and viewers talk in the room, over the same encrypted peer-to-peer connections.
 - **Full video control**: resolution up to 4K, 15–120 fps, bitrate per viewer, codec (VP9, H.264, AV1, VP8), smoothness vs sharpness, quality presets.
 - **True source preview**: the preview is your local source, not the re-streamed feed. Pop it out in its own window or go fullscreen.

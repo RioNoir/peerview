@@ -1,6 +1,7 @@
+import { useState } from 'react'
 import { Webcam } from 'lucide-react'
-import type { Corner, OverlaySettings, OverlaySize } from '../lib/overlay'
-import { SectionTitle, Segmented, Select, Switch } from './ui'
+import type { Corner, OverlaySettings, OverlayShape, OverlaySize } from '../lib/overlay'
+import { CollapsibleSection, Segmented, Select, Switch } from './ui'
 
 interface Props {
   cameras: MediaDeviceInfo[]
@@ -26,11 +27,23 @@ const SIZES: { value: OverlaySize; label: string }[] = [
   { value: 'large', label: 'Large' }
 ]
 
-/** Webcam in a corner of the stream. */
+const SHAPES: { value: OverlayShape; label: string }[] = [
+  { value: 'rectangle', label: 'Rectangle' },
+  { value: 'round', label: 'Round' }
+]
+
+/** Webcam in a corner of the stream. Always starts collapsed. */
 export function OverlayPanel({ cameras, settings, enabled, error, missing, onEnabled, onSettings }: Props): React.JSX.Element {
+  const [open, setOpen] = useState(false)
   return (
-    <>
-      <SectionTitle icon={Webcam}>Webcam overlay</SectionTitle>
+    <CollapsibleSection
+      icon={Webcam}
+      title="Webcam overlay"
+      open={open}
+      onToggle={() => setOpen(!open)}
+      summary={missing ? 'Not connected' : error ? 'Error' : enabled ? 'On' : 'Off'}
+      warn={Boolean(missing || error)}
+    >
       <Switch label="Show webcam on the stream" checked={enabled} disabled={cameras.length === 0 && !enabled} onChange={onEnabled} />
       {cameras.length === 0 && !missing && <span className="note">No other camera found.</span>}
       {missing && <span className="note warn">{missing} is not connected. It will come back when you plug it in.</span>}
@@ -48,7 +61,7 @@ export function OverlayPanel({ cameras, settings, enabled, error, missing, onEna
           />
           <div className="field">
             <span id="overlay-corner">Position</span>
-            <div className="corner-grid" role="radiogroup" aria-labelledby="overlay-corner">
+            <div className={`corner-grid${settings.shape === 'round' ? ' round' : ''}`} role="radiogroup" aria-labelledby="overlay-corner">
               {CORNERS.map((c) => (
                 <button
                   key={c.value}
@@ -63,9 +76,10 @@ export function OverlayPanel({ cameras, settings, enabled, error, missing, onEna
               ))}
             </div>
           </div>
+          <Segmented label="Shape" value={settings.shape} options={SHAPES} onChange={(shape) => onSettings({ ...settings, shape })} />
           <Segmented label="Size" value={settings.size} options={SIZES} onChange={(size) => onSettings({ ...settings, size })} />
         </>
       )}
-    </>
+    </CollapsibleSection>
   )
 }

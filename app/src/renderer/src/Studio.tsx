@@ -9,7 +9,7 @@ import { Mixer, type ChannelView } from './components/Mixer'
 import { RoomPanel } from './components/RoomPanel'
 import { AudioMixer } from './lib/audioMixer'
 import { OverlayPanel } from './components/OverlayPanel'
-import { OverlayCompositor, type OverlaySettings } from './lib/overlay'
+import { OverlayCompositor, overlayLayout, type OverlaySettings } from './lib/overlay'
 import { TemplateBar } from './components/TemplateBar'
 import {
   findDevice,
@@ -259,7 +259,7 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
       setProgram(stream)
       return
     }
-    const compositor = new OverlayCompositor(source, cam, { corner: overlayRef.current.corner, size: overlayRef.current.size })
+    const compositor = new OverlayCompositor(source, cam, overlayLayout(overlayRef.current))
     compositorRef.current = compositor
     setProgram(new MediaStream([compositor.track]))
     return () => {
@@ -269,7 +269,7 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
   }, [stream, overlayCam])
 
   useEffect(() => {
-    compositorRef.current?.setLayout({ corner: overlay.corner, size: overlay.size })
+    compositorRef.current?.setLayout(overlayLayout(overlay))
   }, [overlay])
 
   // The composited track is a new one: it needs the encoder hint too

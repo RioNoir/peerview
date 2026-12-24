@@ -31,6 +31,7 @@ export function SourcePanel({ templates, waitingFor, source, resolutionLabel, ma
   return (
     <aside className="panel left" aria-label="Source and video quality">
       {templates}
+      <hr className="divider" />
 
       <SectionTitle icon={Monitor}>Source</SectionTitle>
       <div className="source-card">
@@ -50,7 +51,9 @@ export function SourcePanel({ templates, waitingFor, source, resolutionLabel, ma
         </button>
       </div>
 
+      <hr className="divider" />
       {overlay}
+      <hr className="divider" />
 
       <SectionTitle icon={SlidersHorizontal}>Video quality</SectionTitle>
       <Segmented

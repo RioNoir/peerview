@@ -2,9 +2,12 @@
 export type Corner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
 export type OverlaySize = 'small' | 'medium' | 'large'
 
+export type OverlayShape = 'rectangle' | 'round'
+
 export interface OverlayLayout {
   corner: Corner
   size: OverlaySize
+  shape: OverlayShape
 }
 
 export interface OverlayInit {
@@ -17,7 +20,7 @@ export interface OverlayInit {
 /** Webcam height as a fraction of the picture height: independent of how wide the source is. */
 const HEIGHT: Record<OverlaySize, number> = { small: 0.18, medium: 0.26, large: 0.36 }
 
-let layout: OverlayLayout = { corner: 'bottom-right', size: 'medium' }
+let layout: OverlayLayout = { corner: 'bottom-right', size: 'medium', shape: 'rectangle' }
 let writer: WritableStreamDefaultWriter<VideoFrame> | null = null
 let sourceFrame: VideoFrame | null = null
 let cameraFrame: VideoFrame | null = null
@@ -43,7 +46,12 @@ function render(): void {
   ctx.drawImage(sourceFrame, 0, 0, w, h)
 
   if (cameraFrame) {
-    const aspect = cameraFrame.displayWidth / cameraFrame.displayHeight
+    const { displayWidth: fw, displayHeight: fh } = cameraFrame
+    const round = layout.shape === 'round'
+    // Round: the largest centered square of the webcam picture, never squeezed
+    const sw = round ? Math.min(fw, fh) : fw
+    const sh = round ? sw : fh
+    const aspect = sw / sh
     let ch = h * HEIGHT[layout.size]
     let cw = ch * aspect
     // Narrow sources (a phone-shaped window): never cover more than half the width
@@ -56,9 +64,9 @@ function render(): void {
     const y = layout.corner.startsWith('top') ? margin : h - ch - margin
     ctx.save()
     ctx.beginPath()
-    ctx.roundRect(x, y, cw, ch, ch * 0.06)
+    ctx.roundRect(x, y, cw, ch, round ? ch / 2 : ch * 0.06)
     ctx.clip()
-    ctx.drawImage(cameraFrame, x, y, cw, ch)
+    ctx.drawImage(cameraFrame, (fw - sw) / 2, (fh - sh) / 2, sw, sh, x, y, cw, ch)
     ctx.restore()
   }
 

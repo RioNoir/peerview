@@ -53,7 +53,7 @@ const DEFAULT_SETUP: StreamSetup = {
   mics: [{ id: 'mic-1', deviceId: '', label: '', mode: 'voice' }],
   gains: {},
   mutes: {},
-  overlay: { deviceId: '', label: '', corner: 'bottom-right', size: 'medium' },
+  overlay: { deviceId: '', label: '', corner: 'bottom-right', size: 'medium', shape: 'rectangle' },
   overlayOn: false,
   room: { roomName: 'My stream', maxViewers: 0, requireApproval: true, maxDirect: 4 },
   hasPassword: false
@@ -110,7 +110,7 @@ export function sameSetup(a: StreamSetup, b: StreamSetup): boolean {
       Object.keys(DEFAULT_VIDEO).map((k) => s.video[k as keyof VideoSettings]),
       s.mics.map((m) => [m.deviceId, m.mode, s.gains[m.id] ?? 0, s.mutes[m.id] ?? false]),
       [s.gains['source'] ?? 0, s.mutes['source'] ?? false],
-      s.overlayOn && [s.overlay.deviceId, s.overlay.corner, s.overlay.size],
+      s.overlayOn && [s.overlay.deviceId, s.overlay.corner, s.overlay.size, s.overlay.shape],
       [s.room.roomName, s.room.maxViewers, s.room.requireApproval, s.room.maxDirect],
       s.hasPassword
     ])

@@ -1,13 +1,15 @@
 import type { OverlayInit, OverlayLayout } from './overlay.worker'
 import OverlayWorker from './overlay.worker?worker'
 
-export type { Corner, OverlayLayout, OverlaySize } from './overlay.worker'
+export type { Corner, OverlayLayout, OverlayShape, OverlaySize } from './overlay.worker'
 
 export interface OverlaySettings extends OverlayLayout {
   /** empty = the first camera available */
   deviceId: string
   label: string
 }
+
+export const overlayLayout = ({ corner, size, shape }: OverlaySettings): OverlayLayout => ({ corner, size, shape })
 
 // Insertable streams for tracks: Chromium only, which is what the host always runs on
 declare class MediaStreamTrackProcessor {

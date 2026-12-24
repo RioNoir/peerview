@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react'
-import { ChevronDown, type LucideIcon } from 'lucide-react'
+import { ChevronDown, ChevronRight, type LucideIcon } from 'lucide-react'
 
 /** Section heading with an icon, as used in every panel. */
 export function SectionTitle({ icon: Icon, children, extra }: { icon: LucideIcon; children: ReactNode; extra?: ReactNode }): React.JSX.Element {
@@ -8,6 +8,36 @@ export function SectionTitle({ icon: Icon, children, extra }: { icon: LucideIcon
       <Icon size={14} aria-hidden="true" />
       <span>{children}</span>
       {extra}
+    </div>
+  )
+}
+
+interface CollapsibleProps {
+  icon: LucideIcon
+  title: string
+  open: boolean
+  onToggle: () => void
+  /** what to know while the section is closed */
+  summary?: ReactNode
+  /** the summary is about a problem */
+  warn?: boolean
+  children: ReactNode
+}
+
+/** Section that takes a single line while closed. */
+export function CollapsibleSection({ icon: Icon, title, open, onToggle, summary, warn, children }: CollapsibleProps): React.JSX.Element {
+  const id = useId()
+  return (
+    <div>
+      <button type="button" className="section-title section-toggle" onClick={onToggle} aria-expanded={open} aria-controls={id}>
+        <Icon size={14} aria-hidden="true" />
+        {title}
+        <span className={`section-summary${warn ? ' warn' : ''}`}>{!open && summary}</span>
+        {open ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
+      </button>
+      <div className="section-body" id={id} hidden={!open}>
+        {children}
+      </div>
     </div>
   )
 }
