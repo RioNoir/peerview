@@ -16,6 +16,7 @@ import {
 import { QUALITY_OPTIONS, qualityLabel, type ViewerQuality } from '../net/quality'
 import { BrandMark } from './Brand'
 import { canEnhance } from '../lib/enhancer'
+import { openDevicePlayer, usesDevicePlayer, watchDevicePlayer } from '../lib/devicePlayer'
 import { FittedVideo } from './FittedVideo'
 
 interface Props {
@@ -99,9 +100,15 @@ export function Player(p: Props): React.JSX.Element {
     const v = videoRef.current
     if (!v) return
     const sync = (): void => setPaused(v.paused)
+    // The player of the device has a mute button of its own
+    const syncMuted = (): void => setMuted(v.muted)
+    const unwatch = watchDevicePlayer(v)
     v.addEventListener('play', sync)
     v.addEventListener('pause', sync)
+    v.addEventListener('volumechange', syncMuted)
     return () => {
+      unwatch()
+      v.removeEventListener('volumechange', syncMuted)
       v.removeEventListener('play', sync)
       v.removeEventListener('pause', sync)
     }
@@ -142,6 +149,10 @@ export function Player(p: Props): React.JSX.Element {
     if (volume === 0) changeVolume(0.5)
     else setMuted(!muted)
   }
+  const toggleFullscreen = (): void => {
+    if (videoRef.current && usesDevicePlayer()) openDevicePlayer(videoRef.current)
+    else p.onFullscreen()
+  }
   const togglePip = (): void => {
     if (document.pictureInPictureElement) void document.exitPictureInPicture()
     else void videoRef.current?.requestPictureInPicture().catch(() => undefined)
@@ -157,7 +168,7 @@ export function Player(p: Props): React.JSX.Element {
     const key = e.key.toLowerCase()
     if ((key === ' ' && !onButton) || key === 'k') togglePlay()
     else if (key === 'm') toggleMute()
-    else if (key === 'f') p.onFullscreen()
+    else if (key === 'f') toggleFullscreen()
     else if (key === 'c' && p.chat) p.chat.onToggle()
     else if (key === 'arrowup' && !menuOpen) changeVolume((muted ? 0 : volume) + 0.05)
     else if (key === 'arrowdown' && !menuOpen) changeVolume((muted ? 0 : volume) - 0.05)
@@ -205,7 +216,7 @@ export function Player(p: Props): React.JSX.Element {
         onClick={onSurfaceClick}
         onDoubleClick={() => {
           clearTimeout(clickTimer.current)
-          if (watching && pointer.current === 'mouse') p.onFullscreen()
+          if (watching && pointer.current === 'mouse') toggleFullscreen()
         }}
       >
         <FittedVideo stream={p.stream} videoRef={videoRef} enhance={enhance && canUseGpu && watching} onEnhanceFail={() => setCanUseGpu(false)} />
@@ -322,7 +333,7 @@ export function Player(p: Props): React.JSX.Element {
           )}
           <button
             className="player-btn"
-            onClick={p.onFullscreen}
+            onClick={toggleFullscreen}
             aria-label={p.fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
             title={p.fullscreen ? 'Exit fullscreen (F)' : 'Fullscreen (F)'}
           >

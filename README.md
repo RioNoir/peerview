@@ -29,7 +29,7 @@
 - **Full video control**: resolution up to 4K, 15–120 fps, bitrate per viewer, codec, smoothness vs sharpness, quality presets.
 - **Encoded on the graphics card**: the dedicated one when there is one, or on the processor if you prefer. The bar at the bottom shows what is being used.
 - **True source preview**: the preview is your local source, not the re-streamed feed. Pop it out in its own window or go fullscreen.
-- **Viewer player**: controls over the video that hide by themselves, quality menu, picture in picture, keyboard shortcuts (K pause, M mute, F fullscreen, C chat) and optional image enhancement on the viewer's graphics card.
+- **Viewer player**: controls over the video that hide by themselves, quality menu, picture in picture, keyboard shortcuts (K pause, M mute, F fullscreen, C chat), fullscreen in the device's own player on phones and tablets and optional image enhancement on the viewer's graphics card.
 - **Remembers your setup**: source, audio inputs, quality, webcam and room settings come back at the next launch, and named templates save and reapply all of them.
 - **Invite links**: viewers join from the desktop app (`peerview://`) or from any browser.
 - **Private by design**: the room secret lives in the link fragment and never reaches any server; signaling is encrypted, media is encrypted by WebRTC, and viewers only accept video from the host's cryptographic identity.
