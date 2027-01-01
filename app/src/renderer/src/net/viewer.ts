@@ -15,7 +15,7 @@ import {
 } from './protocol'
 import { CHAT_HISTORY, cleanChatText, type ChatMsg } from './chat'
 import { StreamPeerConnection } from './peer'
-import { followContent } from '../lib/content'
+import { tuneForContent } from '../lib/content'
 import { applySendOptions, isQuality, type ViewerQuality } from './quality'
 import { derivePasswordKey, makeProof } from './proof'
 import { APP_ID, PUBLIC_STUN } from './config'
@@ -199,7 +199,7 @@ export class ViewerSession {
     if (track && track !== this.followed) {
       this.stopFollowing?.()
       this.followed = track
-      this.stopFollowing = followContent(track)
+      this.stopFollowing = tuneForContent(track)
     }
     void applySendOptions(
       () => (this.children.has(child) ? this.room?.getPeers()[child]?.connection : null),

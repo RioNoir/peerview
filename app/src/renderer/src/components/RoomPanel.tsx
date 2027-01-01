@@ -6,6 +6,7 @@ import { CollapsibleSection, Switch } from './ui'
 import { Chat, useUnread } from './Chat'
 import type { ChatMsg } from '../net/chat'
 import { qualityLabel } from '../net/quality'
+import { formatBitrate } from '../lib/settings'
 
 interface Props {
   invite: Invite | null
@@ -207,8 +208,12 @@ export function RoomPanel(p: Props): React.JSX.Element {
                   <small className={v.parent || v.relayed ? 'relay' : 'ok'}>
                     {v.parent ? `via ${names.get(v.parent) ?? 'viewer'}` : v.relayed ? 'through TURN' : 'direct'}
                     {v.parent === null && v.rttMs !== null ? ` · ${v.rttMs} ms` : ''}
+                    {v.parent === null && v.kbps ? ` · ${formatBitrate(Math.round(v.kbps / 100) * 100)}` : ''}
                     {v.quality !== 'auto' ? ` · ${qualityLabel(v.quality)}` : ''}
                   </small>
+                  {v.limit && (
+                    <small className="relay">{v.limit === 'computer' ? 'Lower quality: this computer is busy' : 'Lower quality: slow connection'}</small>
+                  )}
                 </span>
                 <button className="mini no" onClick={() => p.onDeny(v.peerId)} aria-label={`Remove ${v.name}`} title="Remove">
                   <X size={14} aria-hidden="true" />

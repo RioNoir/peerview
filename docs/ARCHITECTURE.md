@@ -67,7 +67,11 @@ The codec can only be set once the other side has answered: set earlier, it is l
 
 On Windows the encoder of the first graphics card in the system's order is used. The app registers itself for the high-performance card, the same setting as *Settings > Display > Graphics*, so on laptops with two cards the dedicated one comes first. A choice already made there is kept. Chromium keeps AV1 encoding on the card turned off on Windows, so there it is H.265 or H.264.
 
-`lib/content.ts` looks once a second at what is moving in the picture. Flat areas with sharp edges are windows and text, anything else is a game or a film, and the encoder is put in the matching mode. The wrong one leaves trails and blocks behind moving windows, or a blurry game. Viewers that relay the stream do the same.
+After a drop, the browser raises the bitrate by only a few percent at a time: a line that got worse for four seconds left the picture at a third of its bitrate for half a minute and more. The browser measures the line again only when the bitrate ceiling goes up, so `keepClimbing` in `net/quality.ts` lowers the ceiling slightly and restores it while the bitrate is below the chosen one. Attempts start at two per second and slow down to one every ten seconds if the line does not improve. The cost: on a line that keeps dropping, each drop starts from a higher bitrate and can cause a short freeze.
+
+The host sees next to each viewer the bitrate and, when the picture is below the chosen quality, whether the connection or the computer is the reason.
+
+`lib/content.ts` looks once a second at what is moving in the picture. Flat areas with sharp edges are windows and text, anything else is a game or a film, and the encoder is put in the matching mode. The wrong one leaves trails and blocks behind moving windows, or a blurry game. Viewers that relay the stream do the same. This is only for encoders that run on the processor: those on the graphics card are kept in motion mode, because the two modes looked the same there (measured on a Mac, not yet on Windows) and each change restarts the encoder.
 
 ## Chat
 

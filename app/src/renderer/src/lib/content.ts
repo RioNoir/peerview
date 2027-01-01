@@ -6,6 +6,8 @@
  * Only what moves counts, because a still picture is sharp in both modes.
  */
 
+import { encodesOnGpu } from '../net/quality'
+
 const TILE = 32
 const COLS = 8
 const ROWS = 6
@@ -14,8 +16,9 @@ const GAP_MS = 120
 const EVERY_MS = 1000
 /** Moving tiles needed to have an opinion. */
 const MIN_MOVING = 3
-/** Equal opinions in a row needed to change mode. */
-const VOTES = 3
+/** Equal opinions in a row needed for the first change of mode, then for the others: each one restarts the encoder, with a moment of blur. */
+const FIRST_VOTES = 3
+const VOTES = 12
 
 type Content = 'detail' | 'motion'
 
@@ -53,8 +56,27 @@ export function classify(before: Uint8ClampedArray, after: Uint8ClampedArray): C
   return equal / pairs > 0.45 && edges / pairs > 0.005 ? 'detail' : 'motion'
 }
 
-/** Keeps the track's content hint matched to what it shows. Returns how to stop. */
-export function followContent(track: MediaStreamTrack): () => void {
+/**
+ * Sets the content hint by itself, before or while the track is sent. Returns how to stop.
+ * The mode matters to encoders that run on the processor. The ones on the graphics card gave the
+ * same picture either way (measured on a Mac only), so they are left alone instead of being restarted at every change.
+ */
+export function tuneForContent(track: MediaStreamTrack, encoder?: 'gpu' | 'cpu', codec?: string): () => void {
+  let stopped = false
+  let stop = (): void => undefined
+  void encodesOnGpu(track, encoder, codec).then((gpu) => {
+    if (stopped) return
+    if (gpu) track.contentHint = 'motion'
+    else stop = followContent(track)
+  })
+  return () => {
+    stopped = true
+    stop()
+  }
+}
+
+/** Keeps the track's content hint matched to what it shows. */
+function followContent(track: MediaStreamTrack): () => void {
   track.contentHint = 'detail'
   const video = document.createElement('video')
   video.muted = true
@@ -81,6 +103,7 @@ export function followContent(track: MediaStreamTrack): () => void {
   }
 
   let votes = 0
+  let needed = FIRST_VOTES
   let second: ReturnType<typeof setTimeout> | undefined
   const timer = setInterval(() => {
     const sx = Math.random()
@@ -92,8 +115,9 @@ export function followContent(track: MediaStreamTrack): () => void {
       const content = after && classify(before, after)
       if (!content) return
       votes = content === track.contentHint ? 0 : votes + 1
-      if (votes < VOTES) return
+      if (votes < needed) return
       votes = 0
+      needed = VOTES
       track.contentHint = content
     }, GAP_MS)
   }, EVERY_MS)

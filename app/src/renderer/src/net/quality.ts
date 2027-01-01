@@ -72,6 +72,14 @@ async function onGpu(codec: RTCRtpCodec, track: MediaStreamTrack): Promise<boole
   }
 }
 
+/** Whether the track will be encoded on the graphics card. */
+export async function encodesOnGpu(track: MediaStreamTrack, encoder?: 'gpu' | 'cpu', codec?: string): Promise<boolean> {
+  if (encoder === 'cpu') return false
+  const codecs = RTCRtpSender.getCapabilities('video')?.codecs ?? []
+  for (const c of codecs) if ((codec ? [codec] : BEST_ON_GPU).some((type) => sameType(c.mimeType, type)) && (await onGpu(c, track))) return true
+  return false
+}
+
 async function chooseCodec(codecs: RTCRtpCodec[], track: MediaStreamTrack, o: SendOptions): Promise<RTCRtpCodec | undefined> {
   const ranked = (order: string[]): RTCRtpCodec[] =>
     [...(o.codec ? [o.codec] : []), ...order].flatMap((type) => codecs.filter((c) => sameType(c.mimeType, type)))
@@ -80,6 +88,72 @@ async function chooseCodec(codecs: RTCRtpCodec[], track: MediaStreamTrack, o: Se
   const first = ranked(wantGpu ? BEST_ON_GPU : BEST_ON_CPU).filter((c) => !o.codec || sameType(c.mimeType, o.codec))
   for (const c of first) if ((await onGpu(c, track)) === wantGpu) return c
   return ranked(BEST_ON_CPU)[0]
+}
+
+/** Bitrate each sender is meant to reach. */
+const wantedBps = new WeakMap<RTCRtpSender, number>()
+const climbing = new WeakSet<RTCRtpSender>()
+
+/** Share of the wanted bitrate that counts as full quality. */
+const REACHED = 0.9
+const MIN_WAIT_MS = 500
+const MAX_WAIT_MS = 10_000
+
+async function targetBps(sender: RTCRtpSender): Promise<number | null> {
+  let target: number | null = null
+  const stats = await sender.getStats()
+  stats.forEach((s) => {
+    if (s.type === 'outbound-rtp' && typeof s.targetBitrate === 'number') target = s.targetBitrate
+  })
+  return target
+}
+
+/** Whether the line is keeping the video well below the bitrate it is meant to reach. */
+export function isHeldBack(pc: RTCPeerConnection, target?: number): boolean {
+  const sender = pc.getSenders().find((s) => s.track?.kind === 'video')
+  const wanted = sender && wantedBps.get(sender)
+  return Boolean(wanted && target && target < wanted * 0.7)
+}
+
+async function setMaxBitrate(sender: RTCRtpSender, bps: number): Promise<void> {
+  const params = sender.getParameters()
+  if (!params.encodings?.length) return
+  params.encodings[0].maxBitrate = bps
+  await sender.setParameters(params)
+}
+
+/**
+ * Brings the quality back after a drop. When the line gets worse even for a moment the browser cuts the
+ * bitrate at once, then raises it by a few percent at a time: minutes of poor picture on a good line.
+ * It only measures the line again when the ceiling goes up, so here it is lowered a little and restored.
+ * A measurement is a burst of a few milliseconds; they get rarer while the line really is slow.
+ */
+async function keepClimbing(pc: RTCPeerConnection, sender: RTCRtpSender): Promise<void> {
+  if (climbing.has(sender)) return
+  climbing.add(sender)
+  let wait = MIN_WAIT_MS
+  let before = 0
+  while (pc.connectionState !== 'closed' && pc.connectionState !== 'failed' && sender.track) {
+    await new Promise((done) => setTimeout(done, wait))
+    try {
+      const wanted = wantedBps.get(sender)
+      const target = await targetBps(sender)
+      if (!wanted || target === null || target >= wanted * REACHED) {
+        wait = MIN_WAIT_MS
+        before = 0
+        continue
+      }
+      // No better than last time: this is what the line can do for now. Any change is worth a new look.
+      const stuck = before > 0 && Math.abs(target - before) < before * 0.15
+      wait = stuck ? Math.min(MAX_WAIT_MS, wait * 1.5) : MIN_WAIT_MS
+      before = target
+      await setMaxBitrate(sender, Math.round(wanted * 0.98))
+      await setMaxBitrate(sender, wantedBps.get(sender) ?? wanted)
+    } catch {
+      wait = MIN_WAIT_MS // parameters changed meanwhile, or the connection is closing
+    }
+  }
+  climbing.delete(sender)
 }
 
 async function applyVideo(sender: RTCRtpSender, o: SendOptions): Promise<void> {
@@ -91,6 +165,7 @@ async function applyVideo(sender: RTCRtpSender, o: SendOptions): Promise<void> {
   const target = TARGET[o.quality]
   const maxKbps = o.maxKbps ?? RELAY_MAX_KBPS
   enc.maxBitrate = (target ? Math.min(maxKbps, target.kbps) : maxKbps) * 1000
+  wantedBps.set(sender, enc.maxBitrate)
   if (o.fps) enc.maxFramerate = o.fps
   if (o.degradation) params.degradationPreference = o.degradation
   if (codec) enc.codec = codec
@@ -136,7 +211,8 @@ export async function applySendOptions(
   getOptions: () => SendOptions,
   attempt = 0
 ): Promise<void> {
-  const senders = getPc()?.getSenders() ?? []
+  const pc = getPc()
+  const senders = pc?.getSenders() ?? []
   const video = senders.find((s) => s.track?.kind === 'video')
   const { encodings, codecs } = video?.getParameters() ?? {}
   if (!encodings?.length || !codecs?.length) {
@@ -145,6 +221,7 @@ export async function applySendOptions(
   if (!video || !encodings?.length) return
   const options = getOptions()
   await applyVideo(video, options)
+  if (pc) void keepClimbing(pc, video)
   const audio = senders.find((s) => s.track?.kind === 'audio')
   if (audio) await applyAudio(audio, options.quality)
 }

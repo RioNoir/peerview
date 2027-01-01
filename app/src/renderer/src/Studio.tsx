@@ -29,10 +29,10 @@ import {
 } from './lib/setup'
 import type { ChatMsg } from './net/chat'
 import { applyVideoSettings, videoCapabilities, captureCamera, captureDesktop, captureMicrophone, captureOverlayCamera, listDevices, stopStream } from './lib/capture'
-import { followContent } from './lib/content'
+import { tuneForContent } from './lib/content'
 import { formatBitrate, type VideoSettings } from './lib/settings'
 import { loadRoomKeys, newRoomKeys } from './lib/room'
-import { HostSession, type HostRoomSettings, type ViewerInfo } from './net/host'
+import { CODEC_MIME, HostSession, type HostRoomSettings, type ViewerInfo } from './net/host'
 import { hostIdentity } from './net/identity'
 import { relayUrls, webBase, type NetworkConfig } from './net/config'
 import { WEB_VIEWER_BASE, type Invite } from './net/invite'
@@ -281,9 +281,9 @@ export default function Studio({ network, onOpenSettings, onOpenJoin }: StudioPr
   useEffect(() => {
     const track = program?.getVideoTracks()[0]
     if (!track) return
-    if (video.priority === 'auto' && kind !== 'camera') return followContent(track)
+    if (video.priority === 'auto' && kind !== 'camera') return tuneForContent(track, video.encoder, CODEC_MIME[video.codec])
     track.contentHint = video.priority === 'detail' ? 'detail' : 'motion'
-  }, [program, video.priority, kind])
+  }, [program, video.priority, video.encoder, video.codec, kind])
 
   // Volume, mute and local listening of every input
   const levelsRef = useRef({ gains, mutes, monitors })

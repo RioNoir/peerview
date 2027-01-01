@@ -11,7 +11,7 @@ import {
   type RouteMsg,
   type StatusMsg
 } from './protocol'
-import { applySendOptions, isQuality, type ViewerQuality } from './quality'
+import { applySendOptions, isHeldBack, isQuality, type ViewerQuality } from './quality'
 import { CHAT_HISTORY, RateLimiter, cleanChatText, type ChatMsg } from './chat'
 import { StreamPeerConnection } from './peer'
 import { checkProof, derivePasswordKey } from './proof'
@@ -44,13 +44,15 @@ export interface ViewerInfo {
   relaySlots: number
   /** how the video sent to this viewer is encoded, once it is */
   encoder?: string | null
+  /** what is keeping the picture below the chosen quality right now */
+  limit?: 'network' | 'computer' | null
   /** quality the viewer asked for */
   quality: ViewerQuality
 }
 
 type Listener = (viewers: ViewerInfo[]) => void
 
-const CODEC_MIME: Record<VideoSettings['codec'], string | undefined> = {
+export const CODEC_MIME: Record<VideoSettings['codec'], string | undefined> = {
   auto: undefined,
   VP9: 'video/VP9',
   H264: 'video/H264',
@@ -395,12 +397,15 @@ export class HostSession {
       const stats = await pc.getStats()
       let bytes = 0
       let encoder: string | null = null
+      let limit: ViewerInfo['limit'] = null
       let rtt: number | null = null
       let relayed: boolean | null = null
       const candidates = new Map<string, string>()
       stats.forEach((s) => {
         if (s.type === 'outbound-rtp' && s.kind === 'video') {
           bytes += s.bytesSent ?? 0
+          if (s.qualityLimitationReason === 'cpu') limit = 'computer'
+          else if (s.qualityLimitationReason === 'bandwidth' || isHeldBack(pc, s.targetBitrate)) limit = 'network'
           const name = stats.get(s.codecId)?.mimeType?.split('/')[1]
           // On Windows the implementation ends with the name of the card's encoder, in brackets
           if (name && s.framesEncoded) encoder = `${CODEC_NAMES[name] ?? name} on ${s.powerEfficientEncoder ? 'graphics card' : 'processor'}${s.encoderImplementation?.match(/ ?\(.+\)$/)?.[0] ?? ''}`
@@ -417,8 +422,8 @@ export class HostSession {
       const last = this.lastBytes.get(v.peerId)
       this.lastBytes.set(v.peerId, { bytes, at: now })
       const kbps = last && bytes >= last.bytes ? Math.round(((bytes - last.bytes) * 8) / (now - last.at)) : null
-      if (v.rttMs !== rtt || v.kbps !== kbps || v.relayed !== relayed || v.encoder !== encoder) {
-        Object.assign(v, { rttMs: rtt, kbps, relayed, encoder })
+      if (v.rttMs !== rtt || v.kbps !== kbps || v.relayed !== relayed || v.encoder !== encoder || v.limit !== limit) {
+        Object.assign(v, { rttMs: rtt, kbps, relayed, encoder, limit })
         changed = true
       }
     }
