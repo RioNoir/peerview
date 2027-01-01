@@ -171,7 +171,9 @@ export function Player(p: Props): React.JSX.Element {
     return () => window.removeEventListener('keydown', fn)
   }, [])
 
-  // On the picture: click = play/pause, double click = fullscreen, tap = show or hide the controls
+  const inApp = 'peerview' in window
+
+  // On the picture: click = play/pause (only in the app), double click = fullscreen, tap = show or hide the controls
   const pointer = useRef('mouse')
   const onSurfaceClick = (): void => {
     if (!watching) return
@@ -180,12 +182,13 @@ export function Player(p: Props): React.JSX.Element {
       else wake()
       return
     }
+    // On the web page a stray click must not stop the stream: pausing is left to the button and the K / Space keys
+    if (!inApp) return
     clearTimeout(clickTimer.current)
     clickTimer.current = setTimeout(togglePlay, 230)
   }
 
   const VolumeIcon = silent ? VolumeX : volume < 0.5 ? Volume1 : Volume2
-  const inApp = 'peerview' in window
   const classes = ['player', visible ? 'show' : '', inApp ? 'in-app' : '', inApp && navigator.userAgent.includes('Mac OS') && !p.fullscreen ? 'mac' : '']
 
   return (
